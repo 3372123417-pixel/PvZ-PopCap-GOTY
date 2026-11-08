@@ -49,11 +49,6 @@ public:
     int         mScrollDecay;
     int         mDefaultScrollValue;
     bool        mDidPressMoreButton;
-    int         mTouchDownY;
-    int         mDragStartY;
-    bool        mIsDragging;
-    bool        mHasExceededDeadZone;
-    float       mLastDragDelta;
 
     AchievementsWidget(LawnApp* theApp);
     ~AchievementsWidget() override;

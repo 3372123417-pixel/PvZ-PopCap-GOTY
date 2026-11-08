@@ -514,10 +514,10 @@ void LawnApp::KillGameSelector()
 }
 
 //0x44FA20
-void LawnApp::ShowAwardScreen(AwardType theAwardType)
+void LawnApp::ShowAwardScreen(AwardType theAwardType, bool theShowAchievements)
 {
 	mGameScene = GameScenes::SCENE_AWARD;
-	mAwardScreen = new AwardScreen(this, theAwardType);
+	mAwardScreen = new AwardScreen(this, theAwardType, theShowAchievements);
 	mAwardScreen->Resize(0, 0, mWidth, mHeight);
 	mWidgetManager->AddWidget(mAwardScreen);
 	mWidgetManager->BringToBack(mAwardScreen);
@@ -1474,6 +1474,16 @@ void LawnApp::CheckForGameEnd()
 
 	bool aUnlockedNewChallenge = UpdatePlayerProfileForFinishingLevel();
 
+	auto HasUnshownAchievements = [](LawnApp* theApp) -> bool {
+		if (theApp->mPlayerInfo == nullptr)
+			return false;
+		for (int i = 0; i < MAX_ACHIEVEMENTS; i++) {
+			if (theApp->mPlayerInfo->mEarnedAchievements[i] && !theApp->mPlayerInfo->mShownAchievements[i])
+				return true;
+		}
+		return false;
+	};
+
 	if (IsAdventureMode())
 	{
 		int aLevel = mBoard->mLevel;
@@ -1481,26 +1491,29 @@ void LawnApp::CheckForGameEnd()
 
 		if (IsFirstTimeAdventureMode() && aLevel < 50)
 		{
-			ShowAwardScreen(AwardType::AWARD_FORLEVEL);
+			ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
 		}
 		else if (aLevel == FINAL_LEVEL)
 		{
 			if (mPlayerInfo->mFinishedAdventure == 1)
 			{
-				ShowAwardScreen(AwardType::AWARD_FORLEVEL);
+				ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
 			}
 			else
 			{
-				ShowAwardScreen(AwardType::AWARD_CREDITS_ZOMBIENOTE);
+				ShowAwardScreen(AwardType::AWARD_CREDITS_ZOMBIENOTE, true);
 			}
 		}
 		else if (aLevel == 9 || aLevel == 19 || aLevel == 29 || aLevel == 39 || aLevel == 49)
 		{
-			ShowAwardScreen(AwardType::AWARD_FORLEVEL);
+			ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
 		}
 		else
 		{
-			PreNewGame(mGameMode, false);
+			if (HasUnshownAchievements(this))
+				ShowAwardScreen(AwardType::AWARD_ACHIEVEMENTONLY, true);
+			else
+				PreNewGame(mGameMode, false);
 		}
 	}
 	else if (IsSurvivalMode())
@@ -1511,7 +1524,11 @@ void LawnApp::CheckForGameEnd()
 
 			if (aUnlockedNewChallenge && HasFinishedAdventure())
 			{
-				ShowAwardScreen(AwardType::AWARD_FORLEVEL);
+				ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
+			}
+			else if (HasUnshownAchievements(this))
+			{
+				ShowAwardScreen(AwardType::AWARD_ACHIEVEMENTONLY, true);
 			}
 			else
 			{
@@ -1531,11 +1548,14 @@ void LawnApp::CheckForGameEnd()
 
 		if (aUnlockedNewChallenge)
 		{
-			ShowAwardScreen(AwardType::AWARD_FORLEVEL);
+			ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
 		}
 		else
 		{
-			ShowChallengeScreen(ChallengePage::CHALLENGE_PAGE_PUZZLE);
+			if (HasUnshownAchievements(this))
+				ShowAwardScreen(AwardType::AWARD_ACHIEVEMENTONLY, true);
+			else
+				ShowChallengeScreen(ChallengePage::CHALLENGE_PAGE_PUZZLE);
 		}
 	}
 	else
@@ -1544,11 +1564,14 @@ void LawnApp::CheckForGameEnd()
 
 		if (aUnlockedNewChallenge && HasFinishedAdventure())
 		{
-			ShowAwardScreen(AwardType::AWARD_FORLEVEL);
+			ShowAwardScreen(AwardType::AWARD_FORLEVEL, true);
 		}
 		else
 		{
-			ShowChallengeScreen(ChallengePage::CHALLENGE_PAGE_CHALLENGE);
+			if (HasUnshownAchievements(this))
+				ShowAwardScreen(AwardType::AWARD_ACHIEVEMENTONLY, true);
+			else
+				ShowChallengeScreen(ChallengePage::CHALLENGE_PAGE_CHALLENGE);
 		}
 	}
 }

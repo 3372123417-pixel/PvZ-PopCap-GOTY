@@ -3,10 +3,22 @@
 
 #include "../../ConstEnums.h"
 #include "../../SexyAppFramework/Widget.h"
+#include <vector>
 using namespace Sexy;
 
 class LawnApp;
 class GameButton;
+
+class AchievementScreenItem {
+public:
+	int mId;			//+0x00
+	int mStartAnimTime;	//+0x04
+	int mEndAnimTime;	//+0x08
+	int mDestY;			//+0x0C
+	int mStartY;		//+0x10
+	int mY;				//+0x14
+};
+
 class AwardScreen : public Widget
 {
 private:
@@ -17,14 +29,20 @@ private:
 	};
 
 public:
-	GameButton*			mStartButton;		//+0x88
-	GameButton*			mMenuButton;		//+0x8C
-	LawnApp*			mApp;				//+0x90
-	int					mFadeInCounter;		//+0x94
-	AwardType			mAwardType;			//+0x98
+	GameButton*			mStartButton;						//+0x88
+	GameButton*			mMenuButton;						//+0x8C
+	LawnApp*			mApp;								//+0x90
+	int					mFadeInCounter;						//+0x94
+	AwardType			mAwardType;							//+0x98
+	GameButton*			mContinueButton;					//+0xA8
+	bool				mShowStartButtonAfterAchievements;	//+0xAC
+	bool				mShowMenuButtonAfterAchievements;	//+0xAD
+	int					mAchievementAnimTime;				//+0xBC
+	bool				mShowingAchievements;				//+0xD8
+	std::vector<AchievementScreenItem>	mAchievementItems;	//+0xC0
 
 public:
-	AwardScreen(LawnApp* theApp, AwardType theAwardType);
+	AwardScreen(LawnApp* theApp, AwardType theAwardType, bool theShowingAchievements = false);
 	virtual ~AwardScreen();
 
 	/*inline*/ bool		IsPaperNote();
@@ -39,6 +57,8 @@ public:
 	void				StartButtonPressed();
 	virtual void		MouseDown(int x, int y, int theClickCount);
 	virtual void		MouseUp(int x, int y, int theClickCount);
+	void				DrawAchievements(Graphics* g);
+	void				AchievementsContinuePressed();
 };
 
 #endif

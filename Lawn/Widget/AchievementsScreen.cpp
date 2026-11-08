@@ -46,11 +46,6 @@ AchievementsWidget::AchievementsWidget(LawnApp* theApp) {
     mDefaultScrollValue = 30;
     mScrollDecay = 1;
     mDidPressMoreButton = false;
-    mTouchDownY = 0;
-    mDragStartY = 0;
-    mIsDragging = false;
-    mHasExceededDeadZone = false;
-    mLastDragDelta = 0;
     mMoreRockRect = Rect(710, 470, IMAGE_ACHEESEMENTS_MORE_ROCK->mWidth - 25, IMAGE_ACHEESEMENTS_MORE_ROCK->mHeight - 50);
 }
 
@@ -158,13 +153,6 @@ void AchievementsWidget::KeyDown(KeyCode theKey) {
 }
 
 void AchievementsWidget::MouseDown(int x, int y, int theClickCount) {
-    mTouchDownY = y;
-    mDragStartY = mY;
-    mIsDragging = true;
-    mHasExceededDeadZone = false;
-    mLastDragDelta = 0;
-    mScrollValue = 0;
-
     if (aBackButtonRect.Contains(x, y))
         mApp->PlaySample(SOUND_GRAVEBUTTON);
 
@@ -173,47 +161,9 @@ void AchievementsWidget::MouseDown(int x, int y, int theClickCount) {
 }
 
 void AchievementsWidget::MouseDrag(int x, int y) {
-    if (!mIsDragging)
-        return;
-
-    static constexpr int kDeadZone = 5;
-    static constexpr float kScrollSpeedRatio = 0.6f;
-
-    int aDelta = y - mTouchDownY;
-
-    if (!mHasExceededDeadZone) {
-        if (abs(aDelta) < kDeadZone)
-            return;
-        mHasExceededDeadZone = true;
-        mDragStartY = mY;
-        mTouchDownY = y;
-        aDelta = 0;
-    }
-
-    int aScrollDelta = (int)(aDelta * kScrollSpeedRatio);
-    int aNewY = mDragStartY + aScrollDelta;
-
-    aNewY = (min)(aNewY, -1);
-    int aMaxScroll = 2 * mApp->mHeight + 50 - mHeight;
-    aNewY = (max)(aNewY, aMaxScroll);
-
-    mY = aNewY;
-    mLastDragDelta = (float)aDelta;
 }
 
 void AchievementsWidget::MouseUp(int x, int y, int theClickCount) {
-    mIsDragging = false;
-
-    int aDragDistance = abs(mY - mDragStartY);
-    if (aDragDistance > 10) {
-        int aVelocity = (int)(abs(mLastDragDelta) * 0.6f);
-        if (aVelocity > 0) {
-            mScrollValue = (min)(aVelocity, mDefaultScrollValue * 3);
-            mScrollDirection = (mLastDragDelta > 0) ? 1 : -1;
-        }
-        return;
-    }
-
     Point aPos = Point(x, y);
     if (aBackButtonRect.Contains(aPos)) {
         mApp->mGameSelector->SlideTo(0, 0);

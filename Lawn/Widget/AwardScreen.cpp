@@ -17,13 +17,52 @@
 #include "../../Sexy.TodLib/TodStringFile.h"
 
 //0x405780
-AwardScreen::AwardScreen(LawnApp* theApp, AwardType theAwardType)
+AwardScreen::AwardScreen(LawnApp* theApp, AwardType theAwardType, bool theShowingAchievements)
 {
     mApp = theApp;
     mClip = false;
     mFadeInCounter = 180;
+    mAchievementAnimTime = 0;
     mAwardType = theAwardType;
+    mShowingAchievements = theShowingAchievements;
+    mContinueButton = nullptr;
+
     TodLoadResources("DelayLoad_AwardScreen");
+
+    if (!theShowingAchievements) {
+        mShowingAchievements = false;
+    }
+    else {
+        TodLoadResources("DelayLoad_ChallengeScreen");
+
+        for (int i = 0; i < MAX_ACHIEVEMENTS; i++) {
+            if (mApp->mPlayerInfo->mEarnedAchievements[i] && !mApp->mPlayerInfo->mShownAchievements[i]) {
+                mApp->mPlayerInfo->mShownAchievements[i] = true;
+
+                AchievementScreenItem aAchievementItem{};
+                aAchievementItem.mId = i;
+                aAchievementItem.mStartAnimTime = 100 * (int)mAchievementItems.size() + 150;
+                aAchievementItem.mEndAnimTime = aAchievementItem.mStartAnimTime + 100;
+                aAchievementItem.mStartY = 750;
+                aAchievementItem.mY = aAchievementItem.mStartY;
+                mAchievementItems.push_back(aAchievementItem);
+            }
+        }
+
+        if (!mAchievementItems.empty()) {
+            int aDestY = 284 - ((76 * (int)mAchievementItems.size()) / 2);
+
+            for (size_t j = 0; j < mAchievementItems.size(); j++) {
+                mAchievementItems[j].mDestY = aDestY;
+                aDestY += 76;
+            }
+        }
+        else {
+            mShowingAchievements = false;
+        }
+
+        mApp->WriteCurrentUserConfig();
+    }
 
     int aLevel = mApp->mPlayerInfo->GetLevel();
     if (mAwardType == AWARD_CREDITS_ZOMBIENOTE)
@@ -83,6 +122,21 @@ AwardScreen::AwardScreen(LawnApp* theApp, AwardType theAwardType)
     mStartButton->mColors[ButtonWidget::COLOR_LABEL_HILITE] = Color(213, 159, 43);
     mStartButton->Resize(324, 500, 156, 42);
     mStartButton->mTextOffsetY = -1;
+
+    mContinueButton = new GameButton(AwardScreen::AwardScreen_Start);
+    mContinueButton->mButtonImage = Sexy::IMAGE_SEEDCHOOSER_BUTTON;
+    mContinueButton->mOverImage = nullptr;
+    mContinueButton->mDownImage = nullptr;
+    mContinueButton->mDisabledImage = Sexy::IMAGE_SEEDCHOOSER_BUTTON_DISABLED;
+    mContinueButton->mOverOverlayImage = Sexy::IMAGE_SEEDCHOOSER_BUTTON_GLOW;
+    mContinueButton->SetFont(Sexy::FONT_DWARVENTODCRAFT15);
+    mContinueButton->mColors[ButtonWidget::COLOR_LABEL] = Color(213, 159, 43);
+    mContinueButton->mColors[ButtonWidget::COLOR_LABEL_HILITE] = Color(213, 159, 43);
+    mContinueButton->Resize(324, 515, 156, 42);
+    mContinueButton->mParentWidget = this;
+    mContinueButton->mTextOffsetY = -1;
+    mContinueButton->mBtnNoDraw = true;
+    mContinueButton->mDisabled = true;
 
     mMenuButton = new GameButton(AwardScreen::AwardScreen_Menu);
     mMenuButton->SetLabel("[AWARD_MAIN_MENU_BUTTON]");
@@ -156,6 +210,16 @@ AwardScreen::AwardScreen(LawnApp* theApp, AwardType theAwardType)
         mMenuButton->mDisabled = true;
     }
 
+    if (mShowingAchievements) {
+        mShowStartButtonAfterAchievements = !mStartButton->mBtnNoDraw;
+        mShowMenuButtonAfterAchievements = !mMenuButton->mBtnNoDraw;
+        mStartButton->mBtnNoDraw = true;
+        mStartButton->mDisabled = true;
+        mMenuButton->mBtnNoDraw = true;
+        mMenuButton->mDisabled = true;
+        mContinueButton->SetLabel("[CONTINUE_BUTTON]");
+    }
+
     if (IsPaperNote())
     {
         mApp->mMusic->StopAllMusic();
@@ -171,6 +235,7 @@ AwardScreen::~AwardScreen()
 {
     if (mStartButton) delete mStartButton;
     if (mMenuButton) delete mMenuButton;
+    if (mContinueButton) delete mContinueButton;
 }
 
 bool AwardScreen::IsPaperNote()
@@ -214,7 +279,9 @@ void AwardScreen::Draw(Graphics* g)
     g->SetLinearBlend(true);
     
     int aLevel = mApp->mPlayerInfo->GetLevel();
-    if (mAwardType == AWARD_CREDITS_ZOMBIENOTE)
+    if (mShowingAchievements)
+        DrawAchievements(g);
+    else if (mAwardType == AWARD_CREDITS_ZOMBIENOTE)
     {
         g->SetColor(Color(125, 200, 255, 255));
         g->SetColorizeImages(true);
@@ -231,7 +298,7 @@ void AwardScreen::Draw(Graphics* g)
         g->DrawImage(Sexy::IMAGE_ZOMBIE_NOTE, 80, 80);
         g->DrawImage(Sexy::IMAGE_ZOMBIE_NOTE_HELP, 131, 132);
     }
-    else
+    else if (mAwardType != AWARD_ACHIEVEMENTONLY)
     {
         if (!mApp->IsAdventureMode())
         {
@@ -335,6 +402,7 @@ void AwardScreen::Draw(Graphics* g)
 
     mStartButton->Draw(g);
     mMenuButton->Draw(g);
+    mContinueButton->Draw(g);
 
     int aFadeInAlpha = TodAnimateCurve(180, 0, mFadeInCounter, 255, 0, CURVE_LINEAR);
     g->SetColor(IsPaperNote() ? Color(0, 0, 0, aFadeInAlpha) : Color(255, 255, 255, aFadeInAlpha));
@@ -345,10 +413,26 @@ void AwardScreen::Draw(Graphics* g)
 void AwardScreen::Update()
 {
     Widget::Update();
+    if (mShowingAchievements) {
+        mAchievementAnimTime++;
+
+        for (size_t i = 0; i < mAchievementItems.size(); i++) {
+            if (mAchievementAnimTime >= mAchievementItems[i].mStartAnimTime) {
+                mAchievementItems[i].mY = TodAnimateCurve(mAchievementItems[i].mStartAnimTime, mAchievementItems[i].mEndAnimTime, mAchievementAnimTime, mAchievementItems[i].mStartY, mAchievementItems[i].mDestY, CURVE_EASE_IN_OUT);
+            }
+
+            if (mAchievementItems[mAchievementItems.size() - 1].mY == mAchievementItems[mAchievementItems.size() - 1].mDestY) {
+                mContinueButton->mBtnNoDraw = false;
+                mContinueButton->mDisabled = false;
+            }
+        }
+    }
+
     if (mApp->GetDialogCount() > 0) return;
     mStartButton->Update();
     mMenuButton->Update();
-    mApp->SetCursor(mStartButton->IsMouseOver() || mMenuButton->IsMouseOver() ? CURSOR_HAND : CURSOR_POINTER);
+    mContinueButton->Update();
+    mApp->SetCursor(mStartButton->IsMouseOver() || mMenuButton->IsMouseOver() || mContinueButton->IsMouseOver() ? CURSOR_HAND : CURSOR_POINTER);
     MarkDirty();
     if (mFadeInCounter > 0) mFadeInCounter--;
 }
@@ -356,13 +440,23 @@ void AwardScreen::Update()
 //0x407760
 void AwardScreen::KeyChar(char theChar)
 {
-    if (theChar == ' ' || theChar == '\r' || theChar == '\u001B')
-        StartButtonPressed();
+    if (theChar == ' ' || theChar == '\r')
+    {
+        if (mContinueButton && !mContinueButton->mDisabled && mShowingAchievements)
+            AchievementsContinuePressed();
+        else
+            StartButtonPressed();
+    }
 }
 
 //0x407780
 void AwardScreen::StartButtonPressed()
 {
+    if (mShowingAchievements) {
+        mApp->KillAwardScreen();
+        return;
+    }
+
     if (mApp->GetDialog(DIALOG_STORE))
         return;
     
@@ -465,7 +559,7 @@ void AwardScreen::StartButtonPressed()
 //0x4079F0
 void AwardScreen::MouseDown(int x, int y, int theClickCount)
 {
-    if (theClickCount == 1 && (mStartButton->IsMouseOver() || mMenuButton->IsMouseOver()))
+    if (theClickCount == 1 && (mStartButton->IsMouseOver() || mMenuButton->IsMouseOver() || mContinueButton->IsMouseOver()))
         mApp->PlaySample(Sexy::SOUND_TAP);
 }
 
@@ -476,10 +570,72 @@ void AwardScreen::MouseUp(int x, int y, int theClickCount)
     {
         if (mStartButton->IsMouseOver())
             StartButtonPressed();
+        if (mContinueButton->IsMouseOver())
+            AchievementsContinuePressed();
         if (mMenuButton->IsMouseOver())
         {
             mApp->KillAwardScreen();
             mApp->ShowGameSelector();
+        }
+    }
+}
+
+void AwardScreen::DrawAchievements(Graphics* g)
+{
+    g->SetColorizeImages(true);
+    g->SetColor(Color(255, 255, 255));
+    g->FillRect(0, 0, mWidth, mHeight);
+    g->SetColorizeImages(false);
+
+    g->DrawImage(IMAGE_CHALLENGE_BACKGROUND, 0, 0);
+
+    TodDrawString(g, mApp->GetString("ACHIEVEMENTS_TITLE", _S("ACHIEVEMENTS")), BOARD_WIDTH / 2, 58, FONT_HOUSEOFTERROR28, Color(220, 220, 220), DS_ALIGN_CENTER);
+
+    for (size_t i = 0; i < mAchievementItems.size(); i++) {
+        SexyString aAchievementName = StringToSexyStringFast(gAchievementList[mAchievementItems[i].mId].name);
+        SexyString aAchievementDesc = StringToSexyStringFast(gAchievementList[mAchievementItems[i].mId].description);
+        aAchievementName += _S(" Earned!");
+
+        Rect aSrcRect = Rect(70 * (mAchievementItems[i].mId % 7), 70 * (mAchievementItems[i].mId / 7), 70, 70);
+        Rect aDestRect = Rect(220, mAchievementItems[i].mY + 10, 70, 70);
+        Rect aTextRect = Rect(300, mAchievementItems[i].mY + 20, 300, 60);
+
+        g->DrawImage(IMAGE_ACHEESEMENTS_ICONS, aDestRect, aSrcRect);
+
+        TodDrawString(g, aAchievementName, 450, mAchievementItems[i].mY + 25, FONT_DWARVENTODCRAFT15, Color(224, 187, 98), DS_ALIGN_CENTER);
+        TodDrawStringWrapped(g, aAchievementDesc, aTextRect, FONT_DWARVENTODCRAFT12, Color(255, 255, 255), DS_ALIGN_CENTER_VERTICAL_MIDDLE);
+    }
+}
+
+void AwardScreen::AchievementsContinuePressed()
+{
+    if (mAwardType == AWARD_ACHIEVEMENTONLY) {
+        mApp->KillAwardScreen();
+        if (mApp->IsAdventureMode()) {
+            mApp->PreNewGame(mApp->mGameMode, false);
+        }
+        else if (mApp->IsSurvivalMode()) {
+            mApp->ShowChallengeScreen(ChallengePage::CHALLENGE_PAGE_SURVIVAL);
+        }
+        else if (mApp->IsPuzzleMode()) {
+            mApp->ShowChallengeScreen(ChallengePage::CHALLENGE_PAGE_PUZZLE);
+        }
+        else {
+            mApp->ShowChallengeScreen(ChallengePage::CHALLENGE_PAGE_CHALLENGE);
+        }
+    }
+    else {
+        mStartButton->mBtnNoDraw = !mShowStartButtonAfterAchievements;
+        mStartButton->mDisabled = !mShowStartButtonAfterAchievements;
+        mMenuButton->mBtnNoDraw = !mShowMenuButtonAfterAchievements;
+        mMenuButton->mDisabled = !mShowMenuButtonAfterAchievements;
+        mContinueButton->mDisabled = true;
+        mContinueButton->mBtnNoDraw = true;
+        mShowingAchievements = false;
+        int aLevel = mApp->mPlayerInfo->GetLevel();
+        if (mApp->IsAdventureMode() && aLevel == 1 && mApp->HasFinishedAdventure()) {
+            mApp->KillAwardScreen();
+            mApp->ShowAwardScreen(AWARD_CREDITS_ZOMBIENOTE, false);
         }
     }
 }
