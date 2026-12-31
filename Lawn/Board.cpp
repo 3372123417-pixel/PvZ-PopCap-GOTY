@@ -168,7 +168,19 @@ mGargantuarsKillsByCornCob = 0;
 	mMenuButton = new GameButton(0);
 	mMenuButton->mDrawStoneButton = true;
 	mStoreButton = nullptr;
+	mSpeedButton = new GameButton(2);
+	mSpeedButton->mBtnNoDraw = true;
+	mSpeedButton->SetLabel("");
+	mSpeedButton->Resize(740, 32, Sexy::IMAGE_FF1->mWidth, Sexy::IMAGE_FF1->mHeight);
+	mSpeedButton->mParentWidget = this;
+	mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+	mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+	mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+	mSpeedButton2x = false;
+	mSpeedButtonDisabled = false;
 	mIgnoreMouseUp = false;
+	mLongPressCollecting = false;
+	mMouseDownTicks = 0;
 
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM)
 	{
@@ -211,6 +223,10 @@ mGargantuarsKillsByCornCob = 0;
 //0x408670、0x408690
 Board::~Board()
 {
+	if (mSpeedButton2x)
+	{
+		mSpeedButton2x = false;
+	}
 	delete mAdvice;
 	delete mCursorObject;
 	delete mCursorPreview;
@@ -222,6 +238,10 @@ Board::~Board()
 	if (mStoreButton)
 	{
 		delete mStoreButton;
+	}
+	if (mSpeedButton)
+	{
+		delete mSpeedButton;
 	}
 	mZombies.DataArrayDispose();
 	mPlants.DataArrayDispose();
@@ -1296,6 +1316,7 @@ void Board::InitSurvivalStage()
 	mApp->mSoundSystem->GamePause(true);
 	FreezeEffectsForCutscene(true);
 	mLevelComplete = false;
+	EnableSpeedButton();
 	InitZombieWaves();
 	mApp->mGameScene = GameScenes::SCENE_LEVEL_INTRO;
 	mApp->ShowSeedChooserScreen();
@@ -1386,6 +1407,7 @@ void Board::InitLevel()
 	mEnableGraveStones = false;
 	mSodPosition = 0;
 	mPrevBoardResult = mApp->mBoardResult;
+	EnableSpeedButton();
 	
 	GameMode aGameMode = mApp->mGameMode;
 	if (aGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM && aGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN)
@@ -1733,6 +1755,7 @@ void Board::StartLevel()
 		mApp->IsFinalBossLevel())
 		return;
 
+	EnableSpeedButton();
 	mApp->mMusic->StartGameMusic();
 }
 
@@ -1797,6 +1820,7 @@ void Board::UpdateLevelEndSequence()
 			else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND)
 			{
 				ClearAdvice(AdviceType::ADVICE_NONE);
+				EnableSpeedButton();
 			}
 			else
 			{
@@ -1895,6 +1919,16 @@ void Board::FadeOutLevel()
 		mLevelComplete = true;
 	}
 
+	if (mSpeedButton2x)
+	{
+		mSpeedButton2x = false;
+		mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+		mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+	}
+	mApp->mUpdateMultiplier = 1.0;
+
 	bool aNeedSoundEffect = true;
 	if (mApp->IsScaryPotterLevel() && !IsFinalScaryPotterStage())
 	{
@@ -1936,6 +1970,10 @@ void Board::FadeOutLevel()
 			PuzzleSaveStreak();
 			ClearAdvice(AdviceType::ADVICE_NONE);
 			DisplayAdvice(aMessage, MessageStyle::MESSAGE_STYLE_BIG_MIDDLE, AdviceType::ADVICE_NONE);
+			if (mApp->IsEndlessScaryPotter(mApp->mGameMode))
+			{
+				DisableSpeedButton();
+			}
 		}
 		return;
 	}
@@ -1947,6 +1985,7 @@ void Board::FadeOutLevel()
 		PuzzleSaveStreak();
 		ClearAdvice(AdviceType::ADVICE_NONE);
 		DisplayAdvice(aMessage, MessageStyle::MESSAGE_STYLE_BIG_MIDDLE, AdviceType::ADVICE_NONE);
+		DisableSpeedButton();
 		return;
 	}
 
@@ -3156,6 +3195,11 @@ void Board::UpdateCursor()
 		break;
 	}
 
+	if (mSpeedButton && mSpeedButton->IsMouseOver() && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+	{
+		aShowFinger = true;
+	}
+
 	if (mChallenge->mBeghouledMouseCapture || aShowDrag)
 	{
 		mApp->SetCursor(Sexy::CURSOR_DRAGGING);
@@ -3179,6 +3223,9 @@ void Board::MouseMove(int x, int y)
 {
 	Widget::MouseMove(x, y);
 	mChallenge->MouseMove(x, y);
+
+	if (mSpeedButton)
+		mSpeedButton->mIsOver = Rect(mSpeedButton->mX, mSpeedButton->mY, mSpeedButton->mWidth, mSpeedButton->mHeight).Contains(x, y);
 }
 
 //0x40E760
@@ -3186,6 +3233,34 @@ void Board::MouseDrag(int x, int y)
 {
 	Widget::MouseDrag(x, y);
 	mChallenge->MouseMove(x, y);
+
+	if (mApp->mGameScene == GameScenes::SCENE_PLAYING && !mPaused && !mTimeStopCounter)
+	{
+		if (!mLongPressCollecting)
+		{
+			mMouseDownTicks++;
+			if (mMouseDownTicks >= 20)
+			{
+				mLongPressCollecting = true;
+			}
+		}
+		else
+		{
+			HitResult aHitResult;
+			Coin* aCoin = nullptr;
+			while (mCoins.IterateNext(aCoin))
+			{
+				if (aCoin->MouseHitTest(x, y, &aHitResult))
+				{
+					if (aCoin->IsSun() || aCoin->IsMoney())
+					{
+						aCoin->PlayCollectSound();
+						aCoin->Collect();
+					}
+				}
+			}
+		}
+	}
 }
 
 //0x40E780
@@ -4584,6 +4659,10 @@ void Board::MouseDown(int x, int y, int theClickCount)
 {
 	Widget::MouseDown(x, y, theClickCount);
 	mIgnoreMouseUp = !CanInteractWithBoardButtons();
+	mLongPressCollecting = false;
+	mMouseDownTicks = 0;
+	if (mSpeedButton)
+		mSpeedButton->mIsOver = Rect(mSpeedButton->mX, mSpeedButton->mY, mSpeedButton->mWidth, mSpeedButton->mHeight).Contains(x, y);
 	if (mTimeStopCounter > 0)
 		return;
 
@@ -4820,6 +4899,10 @@ void Board::MouseUp(int x, int y, int theClickCount)
 			else
 			{
 				mApp->mBoardResult = BoardResult::BOARDRESULT_QUIT;
+				if (mSpeedButton2x)
+				{
+					mSpeedButton2x = false;
+				}
 				mApp->DoBackToMain();
 			}
 		}
@@ -4848,7 +4931,31 @@ void Board::MouseUp(int x, int y, int theClickCount)
 				{
 					mApp->mDRM->BuyGame();
 				}
+				if (mSpeedButton2x)
+				{
+					mSpeedButton2x = false;
+				}
 				mApp->DoBackToMain();
+			}
+		}
+		else if (mSpeedButton && mSpeedButton->IsMouseOver() && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			mSpeedButton2x = !mSpeedButton2x;
+			if (mSpeedButton2x)
+			{
+				mApp->mUpdateMultiplier = 2.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF2;
+			}
+			else
+			{
+				mApp->mUpdateMultiplier = 1.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
 			}
 		}
 	}
@@ -5283,6 +5390,8 @@ void Board::ZombiesWon(Zombie* theZombie)
 
 	ClearAdvice(AdviceType::ADVICE_NONE);
 	mApp->mBoardResult = BoardResult::BOARDRESULT_LOST;
+
+	DisableSpeedButton();
 
 	Zombie* aZombie = nullptr;
 	while (IterateZombies(aZombie))
@@ -5984,8 +6093,19 @@ void Board::Update()
 		mStoreButton->mDisabled = aDisabled;
 		mStoreButton->Update();
 	}
+	if (mSpeedButton)
+	{
+		bool aShowSpeedButton = mApp->mGameScene == GameScenes::SCENE_PLAYING && 
+			mMainCounter > 0 && 
+			mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN && 
+			mApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM;
+		mSpeedButton->mBtnNoDraw = !aShowSpeedButton;
+		mSpeedButton->mDisabled = aDisabled;
+		mSpeedButton->Update();
+	}
 
 	mApp->mEffectSystem->Update();
+	AdjustParticlesForRoof();
 	mAdvice->Update();
 	UpdateTutorial();
 
@@ -7464,6 +7584,11 @@ void Board::DrawTopRightUI(Graphics* g)
 		mStoreButton->Draw(g);
 		g->SetColorizeImages(false);
 	}
+
+	if (mSpeedButton && !mSpeedButton->mBtnNoDraw)
+	{
+		mSpeedButton->Draw(g);
+	}
 }
 
 //0x41A0A0
@@ -7794,6 +7919,42 @@ void Board::Draw(Graphics* g)
 	DrawGameObjects(g);
 }
 
+void Board::DisableSpeedButton()
+{
+	mSpeedButtonDisabled = true;
+	if (mSpeedButton)
+	{
+		mSpeedButton->mDisabled = true;
+	}
+	if (mSpeedButton2x)
+	{
+		mSpeedButton2x = false;
+		mApp->mUpdateMultiplier = 1.0;
+		if (mSpeedButton)
+		{
+			mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+			mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+			mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+		}
+		mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+	}
+}
+
+void Board::EnableSpeedButton()
+{
+	mSpeedButtonDisabled = false;
+	mSpeedButton2x = false;
+	mApp->mUpdateMultiplier = 1.0;
+	if (mSpeedButton)
+	{
+		mSpeedButton->mDisabled = false;
+		mSpeedButton->mBtnNoDraw = false;
+		mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+	}
+}
+
 //0x41AE60
 void Board::SetMustacheMode(bool theEnableMustache)
 {
@@ -7993,6 +8154,29 @@ void Board::KeyDown(KeyCode theKey)
 		else if (CanInteractWithBoardButtons() && mApp->mGameScene != GameScenes::SCENE_ZOMBIES_WON)
 		{
 			mApp->DoNewOptions(false);
+		}
+	}
+	else if (theKey == 0x43)
+	{
+		if (mSpeedButton && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			mSpeedButton2x = !mSpeedButton2x;
+			if (mSpeedButton2x)
+			{
+				mApp->mUpdateMultiplier = 2.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF2;
+			}
+			else
+			{
+				mApp->mUpdateMultiplier = 1.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+			}
 		}
 	}
 }
@@ -8599,6 +8783,10 @@ void Board::KeyChar(SexyChar theChar)
 	}
 	if (theChar == _S('c'))
 	{
+		if (mSpeedButton && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			return;
+		}
 		AddZombie(ZombieType::ZOMBIE_TRAFFIC_CONE, Zombie::ZOMBIE_WAVE_DEBUG);
 		return;
 	}
@@ -8666,6 +8854,10 @@ void Board::KeyChar(SexyChar theChar)
 	}
 	if (theChar == _S('C'))
 	{
+		if (mSpeedButton && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			return;
+		}
 		AddZombie(ZombieType::ZOMBIE_CATAPULT, Zombie::ZOMBIE_WAVE_DEBUG);
 		return;
 	}
@@ -9492,6 +9684,43 @@ bool Board::IterateParticles(TodParticleSystem*& theParticle)
 
 	theParticle = (TodParticleSystem*)-1;
 	return false;
+}
+
+//0x41CB30 (new) 屋顶斜坡粒子Y轴动态适配
+void Board::AdjustParticlesForRoof()
+{
+	if (!StageHasRoof())
+		return;
+
+	TodParticleSystem* aParticleSystem = nullptr;
+	while (IterateParticles(aParticleSystem))
+	{
+		if (aParticleSystem->mEffectType != ParticleEffect::PARTICLE_FUMECLOUD)
+			continue;
+
+		TodParticleHolder* aHolder = aParticleSystem->mParticleHolder;
+		for (TodListNode<ParticleEmitterID>* aNode = aParticleSystem->mEmitterList.mHead;
+			 aNode != nullptr; aNode = aNode->mNext)
+		{
+			TodParticleEmitter* aEmitter = aHolder->mEmitters.DataArrayGet((unsigned int)aNode->mValue);
+			if (aEmitter->mDead)
+				continue;
+
+			float aBaseSlopeY = GetPosYBasedOnRow(aEmitter->mSystemCenter.x, 0);
+
+			for (TodListNode<ParticleID>* aParticleNode = aEmitter->mParticleList.mHead;
+				 aParticleNode != nullptr; aParticleNode = aParticleNode->mNext)
+			{
+				TodParticle* aParticle = aHolder->mParticles.DataArrayGet((unsigned int)aParticleNode->mValue);
+
+				float aTargetSlopeY = GetPosYBasedOnRow(aParticle->mPosition.x, 0);
+				float aDesiredOffset = aTargetSlopeY - aBaseSlopeY;
+				float aPrevOffset = aParticle->mRoofSlopeY;
+				aParticle->mPosition.y += aDesiredOffset - aPrevOffset;
+				aParticle->mRoofSlopeY = aDesiredOffset;
+			}
+		}
+	}
 }
 
 bool Board::IterateReanimations(Reanimation*& theReanimation)

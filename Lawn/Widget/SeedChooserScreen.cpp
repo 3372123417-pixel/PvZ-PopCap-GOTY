@@ -121,6 +121,14 @@ SeedChooserScreen::SeedChooserScreen()
 	mImitaterButton->Resize(464, 515, Sexy::IMAGE_IMITATERSEED->mWidth, Sexy::IMAGE_IMITATERSEED->mHeight);
 	mImitaterButton->mParentWidget = this;
 
+	mRepickButton = new GameButton(SeedChooserScreen::SeedChooserScreen_Repick);
+	mRepickButton->mButtonImage = Sexy::IMAGE_REPICK;
+	mRepickButton->mOverImage = Sexy::IMAGE_REPICK_HIGHLIGHTED;
+	mRepickButton->mDownImage = nullptr;
+	int aRepickY = mApp->HasSeedType(SEED_IMITATER) ? 455 : 552;
+	mRepickButton->Resize(464, aRepickY, 45, 48);
+	mRepickButton->mParentWidget = this;
+
 	if (!mApp->CanShowAlmanac())
 	{
 		mAlmanacButton->mBtnNoDraw = true;
@@ -296,6 +304,7 @@ SeedChooserScreen::~SeedChooserScreen()
 	if (mViewLawnButton) delete mViewLawnButton;
 	if (mAlmanacButton) delete mAlmanacButton;
 	if (mImitaterButton) delete mImitaterButton;
+	if (mRepickButton) delete mRepickButton;
 	if (mStoreButton) delete mStoreButton;
 	if (mToolTip) delete mToolTip;
 	if (mMenuButton) delete mMenuButton;
@@ -399,6 +408,7 @@ void SeedChooserScreen::Draw(Graphics* g)
 	}
 
 	mImitaterButton->Draw(g);
+	mRepickButton->Draw(g);
 	for (SeedType aSeedType = SEED_PEASHOOTER; aSeedType < NUM_SEEDS_IN_CHOOSER; aSeedType = (SeedType)(aSeedType + 1))
 	{
 		ChosenSeed& aChosenSeed = mChosenSeeds[aSeedType];
@@ -498,7 +508,7 @@ void SeedChooserScreen::UpdateCursor()
 
 	if (mMouseVisible && mChooseState != CHOOSE_VIEW_LAWN && ((aMouseSeedType != SEED_NONE && !SeedNotAllowedToPick(aMouseSeedType)) ||
 		mRandomButton->IsMouseOver() || mViewLawnButton->IsMouseOver() || mAlmanacButton->IsMouseOver() || mImitaterButton->IsMouseOver() ||
-		mStoreButton->IsMouseOver() || mMenuButton->IsMouseOver() || mStartButton->IsMouseOver()))
+		mStoreButton->IsMouseOver() || mMenuButton->IsMouseOver() || mStartButton->IsMouseOver() || mRepickButton->IsMouseOver()))
 		mApp->SetCursor(CURSOR_HAND);
 	else
 		mApp->SetCursor(CURSOR_POINTER);
@@ -540,6 +550,7 @@ void SeedChooserScreen::Update()
 	mViewLawnButton->Update();
 	mAlmanacButton->Update();
 	mImitaterButton->Update();
+	mRepickButton->Update();
 	mStoreButton->Update();
 	mMenuButton->Update();
 	UpdateViewLawn();
@@ -755,6 +766,126 @@ void SeedChooserScreen::ButtonDepress(int theId)
 		UpdateCursor();
 		mApp->DoNewOptions(false);
 	}
+	else if (theId == SeedChooserScreen::SeedChooserScreen_Repick)
+	{
+		PlayerInfo* aPlayerInfo = mApp->mPlayerInfo;
+		if (aPlayerInfo)
+		{
+			aPlayerInfo->LoadLastPickedSeeds();
+			if (aPlayerInfo->mLastPickedSeedCount == 0)
+				return;
+
+			bool aAlreadyMatches = true;
+			int aBankSlot = 0;
+			for (int i = 0; i < aPlayerInfo->mLastPickedSeedCount && aBankSlot < mBoard->mSeedBank->mNumPackets; i++)
+			{
+				SeedType aLastSeedType = aPlayerInfo->mLastPickedSeeds[i];
+				if (!mApp->HasSeedType(aLastSeedType) || SeedNotAllowedToPick(aLastSeedType))
+					continue;
+
+				// 动态跳过固定种子（戴夫选卡与关卡固定植物），它们不在上次选卡记录中
+				while (aBankSlot < mBoard->mSeedBank->mNumPackets)
+				{
+					SeedType aFixedSeedType = FindSeedInBank(aBankSlot);
+					if (aFixedSeedType == SEED_NONE || !mChosenSeeds[aFixedSeedType].mCrazyDavePicked)
+						break;
+					aBankSlot++;
+				}
+				if (aBankSlot >= mBoard->mSeedBank->mNumPackets)
+				{
+					aAlreadyMatches = false;
+					break;
+				}
+
+				SeedType aBankSeedType = FindSeedInBank(aBankSlot);
+				if (aBankSeedType != aLastSeedType)
+				{
+					aAlreadyMatches = false;
+					break;
+				}
+				if (aLastSeedType == SEED_IMITATER && mChosenSeeds[SEED_IMITATER].mImitaterType != aPlayerInfo->mLastPickedImitaterTypes[i])
+				{
+					aAlreadyMatches = false;
+					break;
+				}
+				aBankSlot++;
+			}
+			if (aAlreadyMatches && aBankSlot != mSeedsInBank)
+				aAlreadyMatches = false;
+			if (aAlreadyMatches)
+				return;
+
+			// 清空当前种子银行（保留戴夫选择的卡牌）
+			for (SeedType aSeedType = SEED_PEASHOOTER; aSeedType < NUM_SEEDS_IN_CHOOSER; aSeedType = (SeedType)(aSeedType + 1))
+			{
+				ChosenSeed& aChosenSeed = mChosenSeeds[aSeedType];
+				if (aChosenSeed.mSeedState == SEED_IN_BANK && !aChosenSeed.mCrazyDavePicked)
+				{
+					GetSeedPositionInChooser(aSeedType, aChosenSeed.mX, aChosenSeed.mY);
+					aChosenSeed.mStartX = aChosenSeed.mX;
+					aChosenSeed.mStartY = aChosenSeed.mY;
+					aChosenSeed.mEndX = aChosenSeed.mX;
+					aChosenSeed.mEndY = aChosenSeed.mY;
+					aChosenSeed.mSeedIndexInBank = 0;
+					if (aSeedType == SEED_IMITATER)
+					{
+						aChosenSeed.mSeedState = SEED_PACKET_HIDDEN;
+						aChosenSeed.mImitaterType = SEED_NONE;
+					}
+					else
+					{
+						aChosenSeed.mSeedState = SEED_IN_CHOOSER;
+					}
+				}
+			}
+			// 重新统计卡槽中的种子数（包含戴夫卡牌与本关卡固定植物）
+			mSeedsInBank = 0;
+			for (SeedType aSeedType = SEED_PEASHOOTER; aSeedType < NUM_SEEDS_IN_CHOOSER; aSeedType = (SeedType)(aSeedType + 1))
+			{
+				if (mChosenSeeds[aSeedType].mSeedState == SEED_IN_BANK)
+					mSeedsInBank++;
+			}
+
+			// 动态恢复上一次选择的卡牌（跳过戴夫卡牌与本关禁用卡牌）
+			int aBankIndex = 0;
+			for (int i = 0; i < aPlayerInfo->mLastPickedSeedCount && aBankIndex < mBoard->mSeedBank->mNumPackets; i++)
+			{
+				SeedType aSeedType = aPlayerInfo->mLastPickedSeeds[i];
+				if (!mApp->HasSeedType(aSeedType) || SeedNotAllowedToPick(aSeedType))
+					continue;
+
+				ChosenSeed& aChosenSeed = mChosenSeeds[aSeedType];
+				if (aSeedType == SEED_IMITATER)
+				{
+					if (aChosenSeed.mSeedState != SEED_PACKET_HIDDEN)
+						continue;
+					aChosenSeed.mImitaterType = aPlayerInfo->mLastPickedImitaterTypes[i];
+				}
+				else if (aChosenSeed.mSeedState != SEED_IN_CHOOSER)
+					continue;
+
+				// 跳过已被固定植物占用的卡槽，避免覆盖固定种子
+				while (aBankIndex < mBoard->mSeedBank->mNumPackets && FindSeedInBank(aBankIndex) != SEED_NONE)
+					aBankIndex++;
+				if (aBankIndex >= mBoard->mSeedBank->mNumPackets)
+					break;
+
+				aChosenSeed.mTimeStartMotion = mSeedChooserAge;
+				aChosenSeed.mTimeEndMotion = mSeedChooserAge + 25;
+				aChosenSeed.mStartX = aChosenSeed.mX;
+				aChosenSeed.mStartY = aChosenSeed.mY;
+				GetSeedPositionInBank(aBankIndex, aChosenSeed.mEndX, aChosenSeed.mEndY);
+				aChosenSeed.mSeedState = SEED_FLYING_TO_BANK;
+				aChosenSeed.mSeedIndexInBank = aBankIndex;
+				aBankIndex++;
+				mSeedsInBank++;
+				mSeedsInFlight++;
+			}
+
+			UpdateImitaterButton();
+			EnableStartButton(mSeedsInBank >= 1);
+		}
+	}
 	else if (mApp->GetSeedsAvailable() >= mBoard->mSeedBank->mNumPackets)
 	{
 		if (theId == SeedChooserScreen::SeedChooserScreen_Start)
@@ -964,6 +1095,7 @@ void SeedChooserScreen::MouseUp(int x, int y, int theClickCount)
 		else if (mStartButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Start);
 		else if (mAlmanacButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Almanac);
 		else if (mStoreButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Store);
+		else if (mRepickButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Repick);
 	}
 }
 
@@ -1027,6 +1159,10 @@ void SeedChooserScreen::MouseDown(int x, int y, int theClickCount)
 			aDialog->Resize((mWidth - aDialog->mWidth) / 2, (mHeight - aDialog->mHeight) / 2, aDialog->mWidth, aDialog->mHeight);
 			mApp->mWidgetManager->SetFocus(aDialog);
 		}
+	}
+	else if (mRepickButton->IsMouseOver())
+	{
+		mApp->PlaySample(Sexy::SOUND_TAP);
 	}
 	else
 	{
@@ -1114,6 +1250,24 @@ void SeedChooserScreen::CloseSeedChooser()
 			aSeedPacket.mActive = false;
 		}
 	}
+
+	if (mApp->mPlayerInfo)
+	{
+		int aCount = 0;
+		for (int anIndex = 0; anIndex < mBoard->mSeedBank->mNumPackets && aCount < MAX_LAST_PICKED_SEEDS; anIndex++)
+		{
+			SeedType aSeedType = FindSeedInBank(anIndex);
+			if (aSeedType == SEED_NONE || mChosenSeeds[aSeedType].mCrazyDavePicked)
+				continue;
+
+			mApp->mPlayerInfo->mLastPickedSeeds[aCount] = aSeedType;
+			mApp->mPlayerInfo->mLastPickedImitaterTypes[aCount] = aSeedType == SEED_IMITATER ? mChosenSeeds[SEED_IMITATER].mImitaterType : SEED_NONE;
+			aCount++;
+		}
+		mApp->mPlayerInfo->mLastPickedSeedCount = aCount;
+		mApp->mPlayerInfo->SaveLastPickedSeeds();
+	}
+
 	mBoard->mCutScene->EndSeedChooser();
 }
 

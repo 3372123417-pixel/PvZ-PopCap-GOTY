@@ -3,6 +3,7 @@
 
 #define MAX_POTTED_PLANTS 200
 #define PURCHASE_COUNT_OFFSET 1000
+#define MAX_LAST_PICKED_SEEDS 10
 
 #include "../../ConstEnums.h"
 #include "../Widget/AchievementsScreen.h"
@@ -79,6 +80,9 @@ public:
     uint32_t            mZombatarHeadCount;                 //+0x29 (portable)
     std::vector<unsigned char> mZombatarData;               //+0x2C (portable)
     int                 mZombatarCreatedBefore;             //+0x2D (portable)
+    SeedType            mLastPickedSeeds[MAX_LAST_PICKED_SEEDS];
+    SeedType            mLastPickedImitaterTypes[MAX_LAST_PICKED_SEEDS];
+    int                 mLastPickedSeedCount;
     bool                mEarnedAchievements[MAX_ACHIEVEMENTS];
     bool                mShownAchievements[MAX_ACHIEVEMENTS];
 
@@ -94,6 +98,8 @@ public:
     void                SaveDetails();
     void                LoadZombatar();
     void                SaveZombatar();
+    void                LoadLastPickedSeeds();
+    void                SaveLastPickedSeeds();
     inline int          GetLevel() const { return mLevel; }
     inline void         SetLevel(int theLevel) { mLevel = theLevel; }
     /*inline*/ void     ResetChallengeRecord(GameMode theGameMode);

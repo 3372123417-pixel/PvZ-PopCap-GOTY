@@ -67,6 +67,8 @@ namespace Sexy
         IMAGE_SEEDCHOOSER_BUTTON_GLOW_ID,
         IMAGE_SEEDCHOOSER_BUTTON2_ID,
         IMAGE_SEEDCHOOSER_BUTTON2_GLOW_ID,
+        IMAGE_REPICK_ID,
+        IMAGE_REPICK_HIGHLIGHTED_ID,
         IMAGE_SEEDCHOOSER_IMITATERADDON_ID,
         IMAGE_SEEDS_ID,
         IMAGE_SEEDPACKET_LARGER_ID,
@@ -153,6 +155,8 @@ namespace Sexy
         IMAGE_CRATER_WATER_NIGHT_ID,
         IMAGE_COBCANNON_TARGET_ID,
         IMAGE_COBCANNON_POPCORN_ID,
+        IMAGE_FF1_ID,
+        IMAGE_FF2_ID,
         IMAGE_FERTILIZER_ID,
         IMAGE_WATERINGCAN_ID,
         IMAGE_WATERINGCANGOLD_ID,
@@ -189,6 +193,7 @@ namespace Sexy
         IMAGE_WINTERMELON_PARTICLES_ID,
         IMAGE_PROJECTILE_STAR_ID,
         IMAGE_SEEDBANK_ID,
+        IMAGE_SEEDBANK_ZOMBIE_SUN_ID,
         IMAGE_CONVEYORBELT_BACKDROP_ID,
         IMAGE_CONVEYORBELT_ID,
         IMAGE_SHOVELBANK_ID,
@@ -532,6 +537,7 @@ namespace Sexy
         SOUND_JUICY_ID,
         SOUND_COFFEE_ID,
         SOUND_WAKEUP_ID,
+        SOUND_WAKEUP_REVERSE_ID,
         SOUND_LOWGROAN_ID,
         SOUND_LOWGROAN2_ID,
         SOUND_PRIZE_ID,
@@ -605,7 +611,8 @@ namespace Sexy
         IMAGE_CHALLENGE_WINDOW_ID,
         IMAGE_CHALLENGE_WINDOW_HIGHLIGHT_ID,
         IMAGE_CHALLENGE_BLANK_ID,
-        IMAGE_CHALLENGE_THUMBNAILS_ID,
+        IMAGE_MINIGAMES_THUMBNAILS_ID,
+        IMAGE_PUZZLE_THUMBNAILS_ID,
         IMAGE_SURVIVAL_THUMBNAILS_ID,
         IMAGE_LOCK_ID,
         IMAGE_LOCK_OPEN_ID,
@@ -1183,7 +1190,8 @@ namespace Sexy
     extern Image*       IMAGE_POOL_NIGHT;                                       //0x6A7608
     extern Image*       IMAGE_ICETRAP_PARTICLES;                                //0x6A760C
     extern Image*       IMAGE_ALMANAC_ZOMBIEWINDOW;                             //0x6A7610
-    extern Image*       IMAGE_CHALLENGE_THUMBNAILS;                             //0x6A7614
+    extern Image*       IMAGE_MINIGAMES_THUMBNAILS;                             //0x6A7614
+    extern Image*       IMAGE_PUZZLE_THUMBNAILS;
     extern int          SOUND_PAPER;                                            //0x6A7618
     extern Image*       IMAGE_SELECTORSCREEN_HELP1;                             //0x6A761C
     extern Image*       IMAGE_REANIM_ZOMBIE_POGO_STICK2DAMAGE2;                 //0x6A7620
@@ -1283,12 +1291,17 @@ namespace Sexy
     extern int          SOUND_JUICY;                                            //0x6A7790
     extern int		    SOUND_GULP;                                             //0x6A7794
     extern Image*       IMAGE_GOOGLYEYE;
+    extern Image*       IMAGE_REPICK;
+    extern Image*       IMAGE_REPICK_HIGHLIGHTED;
+    extern Image*       IMAGE_FF1;
+    extern Image*       IMAGE_FF2;
     extern Image*	    IMAGE_BACKGROUND2_GAMEOVER_MASK;                        //0x6A7798
     extern int		    SOUND_POINTS;                                           //0x6A779C
     extern Image*	    IMAGE_DIRTBIG;                                          //0x6A77A0
     extern Image*	    IMAGE_DIALOG_CENTERMIDDLE;                              //0x6A77A4
     extern Image*	    IMAGE_ZOMBIEBOBSLEDHEAD;                                //0x6A77A8
     extern int          SOUND_WAKEUP;                                           //0x6A77AC
+    extern int          SOUND_WAKEUP_REVERSE;
     extern Image*	    IMAGE_STAR_PARTICLES;                                   //0x6A77B0
     extern Image*	    IMAGE_CRATER_ROOF_LEFT;                                 //0x6A77B4
     extern Font*	    FONT_DWARVENTODCRAFT36GREENINSET;                       //0x6A77B8
@@ -1393,6 +1406,7 @@ namespace Sexy
     extern Image*       IMAGE_WHITEWATER;                                       //0x6A7948
     extern int          SOUND_ZOMBIE_FALLING_1;                                 //0x6A794C
     extern Image*	    IMAGE_SEEDBANK;                                         //0x6A7950
+    extern Image*	    IMAGE_SEEDBANK_ZOMBIE_SUN;                              //0x6A7951
     extern Image*	    IMAGE_REANIM_ZOMBIE_SNORKLE_HEAD;                       //0x6A7954
     extern Image*       IMAGE_REANIM_SUNFLOWER_HEAD_SING5;                      //0x6A7958
     extern Image*       IMAGE_REANIM_ZOMBIE_HEAD_GROSSOUT;                      //0x6A795C

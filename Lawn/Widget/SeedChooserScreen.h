@@ -46,7 +46,8 @@ private:
         SeedChooserScreen_Almanac = 103,
         SeedChooserScreen_Menu = 104,
         SeedChooserScreen_Store = 105,
-        SeedChooserScreen_Imitater = 106
+        SeedChooserScreen_Imitater = 106,
+        SeedChooserScreen_Repick = 107
     };
 
 public:
@@ -57,6 +58,7 @@ public:
     GameButton*             mAlmanacButton;
     GameButton*             mMenuButton;
     GameButton*             mImitaterButton;
+    GameButton*             mRepickButton;
     ChosenSeed              mChosenSeeds[NUM_SEED_TYPES];
     LawnApp*                mApp;
     Board*                  mBoard;

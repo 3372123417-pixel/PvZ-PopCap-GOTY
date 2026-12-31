@@ -941,6 +941,7 @@ enum ReanimationType
     REANIM_CREDITS_DISCOLIGHTS,
     REANIM_FLAG,
     REANIM_ZOMBATAR_HEAD,
+    REANIM_EXPLODE_O_NUT,
     NUM_REANIMS
 };
 enum ReanimLoopType

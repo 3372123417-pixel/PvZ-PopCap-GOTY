@@ -198,6 +198,75 @@ void PlayerInfo::SaveZombatar()
 	gSexyAppBase->WriteBytesToFile(aFileName, aWriter.GetDataPtr(), aWriter.GetDataLen());
 }
 
+void PlayerInfo::LoadLastPickedSeeds()
+{
+	try
+	{
+		Buffer aBuffer;
+		std::string aFileName = GetAppDataFolder() + StrFormat("userdata/lastpicked_%d.dat", mId);
+		if (!gSexyAppBase->ReadBufferFromFile(aFileName, &aBuffer, false))
+		{
+			return;
+		}
+
+		DataReader aReader;
+		aReader.OpenMemory(aBuffer.GetDataPtr(), aBuffer.GetDataLen(), false);
+		DataSync aSync(aReader);
+
+		int aVersion = 1;
+		aSync.SyncLong(aVersion);
+		if (aVersion != 1)
+			return;
+
+		int aCount = 0;
+		aSync.SyncLong(aCount);
+		if (aCount < 0) aCount = 0;
+		if (aCount > MAX_LAST_PICKED_SEEDS) aCount = MAX_LAST_PICKED_SEEDS;
+		mLastPickedSeedCount = aCount;
+
+		for (int i = 0; i < MAX_LAST_PICKED_SEEDS; i++)
+		{
+			int aSeedType = (int)mLastPickedSeeds[i];
+			aSync.SyncLong(aSeedType);
+			mLastPickedSeeds[i] = (SeedType)aSeedType;
+		}
+		for (int i = 0; i < MAX_LAST_PICKED_SEEDS; i++)
+		{
+			int aSeedType = (int)mLastPickedImitaterTypes[i];
+			aSync.SyncLong(aSeedType);
+			mLastPickedImitaterTypes[i] = (SeedType)aSeedType;
+		}
+	}
+	catch (DataReaderException&)
+	{
+	}
+}
+
+void PlayerInfo::SaveLastPickedSeeds()
+{
+	DataWriter aWriter;
+	aWriter.OpenMemory();
+	DataSync aSync(aWriter);
+
+	int aVersion = 1;
+	aSync.SyncLong(aVersion);
+	aSync.SyncLong(mLastPickedSeedCount);
+	for (int i = 0; i < MAX_LAST_PICKED_SEEDS; i++)
+	{
+		int aSeedType = (int)mLastPickedSeeds[i];
+		aSync.SyncLong(aSeedType);
+	}
+	for (int i = 0; i < MAX_LAST_PICKED_SEEDS; i++)
+	{
+		int aSeedType = (int)mLastPickedImitaterTypes[i];
+		aSync.SyncLong(aSeedType);
+	}
+
+	MkDir(GetAppDataFolder() + "userdata");
+	std::string aFileName = GetAppDataFolder() + StrFormat("userdata/lastpicked_%d.dat", mId);
+	gSexyAppBase->WriteBytesToFile(aFileName, aWriter.GetDataPtr(), aWriter.GetDataLen());
+}
+
 //0x469810
 void PlayerInfo::DeleteUserFiles()
 {
@@ -206,6 +275,9 @@ void PlayerInfo::DeleteUserFiles()
 
 	std::string aZombatarFile = GetAppDataFolder() + StrFormat("userdata/zombatar_%d.dat", mId);
 	gSexyAppBase->EraseFile(aZombatarFile);
+
+	std::string aLastPickedFile = GetAppDataFolder() + StrFormat("userdata/lastpicked_%d.dat", mId);
+	gSexyAppBase->EraseFile(aLastPickedFile);
 
 	for (int i = 0; i < (int)GameMode::NUM_GAME_MODES; i++)
 	{
@@ -250,6 +322,9 @@ void PlayerInfo::Reset()
 	mZombatarHeadCount = 0;
 	mZombatarData.clear();
 	mZombatarCreatedBefore = 0;
+	memset(mLastPickedSeeds, 0, sizeof(mLastPickedSeeds));
+	memset(mLastPickedImitaterTypes, 0, sizeof(mLastPickedImitaterTypes));
+	mLastPickedSeedCount = 0;
 }
 
 void PlayerInfo::AddCoins(int theAmount)

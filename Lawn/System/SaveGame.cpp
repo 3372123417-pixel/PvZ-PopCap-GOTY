@@ -3,6 +3,7 @@
 #include "../Board.h"
 #include "../Challenge.h"
 #include "../SeedPacket.h"
+#include "../Widget/GameButton.h"
 #include "../../LawnApp.h"
 #include "../CursorObject.h"
 #include "../../Resources.h"
@@ -363,6 +364,8 @@ template <typename T> inline static void SyncDataArray(SaveGameContext& theConte
 //0x4819D0
 void SyncBoard(SaveGameContext& theContext, Board* theBoard)
 {
+	theContext.SyncBytes(&theBoard->mSpeedButtonDisabled, sizeof(bool));
+	theContext.SyncBytes(&theBoard->mSpeedButton2x, sizeof(bool));
 	theContext.SyncBytes(&theBoard->mPaused, sizeof(Board) - offsetof(Board, mPaused));
 
 	SyncDataArray(theContext, theBoard->mZombies);													//0x482190
@@ -493,6 +496,25 @@ void FixBoardAfterLoad(Board* theBoard)
 	theBoard->mChallenge->mBoard = theBoard;
 	theBoard->mApp->mMusic->mApp = theBoard->mApp;
 	theBoard->mApp->mMusic->mMusicInterface = theBoard->mApp->mMusicInterface;
+
+	if (theBoard->mSpeedButton)
+	{
+		if (theBoard->mSpeedButtonDisabled || !theBoard->mSpeedButton2x)
+		{
+			theBoard->mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+			theBoard->mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+			theBoard->mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+		}
+		else
+		{
+			theBoard->mSpeedButton->mButtonImage = Sexy::IMAGE_FF2;
+			theBoard->mSpeedButton->mOverImage = Sexy::IMAGE_FF2;
+			theBoard->mSpeedButton->mDownImage = Sexy::IMAGE_FF2;
+		}
+		theBoard->mSpeedButton->mDisabled = theBoard->mSpeedButtonDisabled;
+	}
+
+	theBoard->mApp->mUpdateMultiplier = (theBoard->mSpeedButton2x && !theBoard->mSpeedButtonDisabled) ? 2.0 : 1.0;
 }
 
 //0x481FE0

@@ -334,6 +334,7 @@ void LawnApp::KillBoard()
 		mBoard = nullptr;
 	}
 
+	mUpdateMultiplier = 1.0;
 	SetCursor(CURSOR_POINTER);
 }
 

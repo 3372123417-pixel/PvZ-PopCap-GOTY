@@ -4241,6 +4241,7 @@ void Challenge::PuzzleNextStageClear()
 	}
 
 	mSurvivalStage++;
+	mBoard->EnableSpeedButton();
 	mBoard->ClearAdviceImmediately();
 	mBoard->mLevelAwardSpawned = false;
 	mApp->AddTodParticle(BOARD_WIDTH / 2, BOARD_HEIGHT / 2, RENDER_LAYER_TOP, PARTICLE_SCREEN_FLASH);
@@ -4820,6 +4821,8 @@ void Challenge::IZombieScoreBrain(GridItem* theBrain)
 
 	if (mBoard->mChallenge->mChallengeScore == I_ZOMBIE_WINNING_SCORE)
 	{
+		mBoard->DisableSpeedButton();
+
 		if (mApp->IsEndlessIZombie(mApp->mGameMode))
 		{
 			PuzzlePhaseComplete(0, theBrain->mGridY);

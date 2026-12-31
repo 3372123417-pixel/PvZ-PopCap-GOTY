@@ -290,7 +290,8 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		theSeedType == SeedType::SEED_SLOT_MACHINE_SUN ? 5 :
 		theSeedType == SeedType::SEED_SLOT_MACHINE_DIAMOND ? 6 :
 		theSeedType == SeedType::SEED_ZOMBIQUARIUM_SNORKLE ? 7 :
-		theSeedType == SeedType::SEED_ZOMBIQUARIUM_TROPHY ? 8 : 2;
+		theSeedType == SeedType::SEED_ZOMBIQUARIUM_TROPHY ? 8 :
+		theSeedType >= SeedType::SEED_ZOMBIE_NORMAL && theSeedType <= SeedType::SEED_ZOMBIE_IMP ? 9 : 2;
 
 	if (g->mScaleX > 1)
 	{
@@ -946,6 +947,10 @@ void SeedBank::Draw(Graphics* g)
 		Rect theSrcRect(IMAGE_SEEDBANK->mWidth - aExtraWidth - 12, 0, aExtraWidth + 12, IMAGE_SEEDBANK->mHeight);
 		g->DrawImage(IMAGE_SEEDBANK, 0, 0);
 		g->DrawImage(IMAGE_SEEDBANK, IMAGE_SEEDBANK->mWidth - 12, 0, theSrcRect);
+		if (mApp->IsIZombieLevel())
+		{
+			g->DrawImage(IMAGE_SEEDBANK_ZOMBIE_SUN, 0, 0);
+		}
 	}
 
 	for (int i = 0; i < mNumPackets; i++)

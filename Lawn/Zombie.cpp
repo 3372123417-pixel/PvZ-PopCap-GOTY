@@ -7250,6 +7250,8 @@ bool Zombie::TrySpawnLevelAward()
     mBoard->mLevelAwardSpawned = true;
     mApp->mBoardResult = BoardResult::BOARDRESULT_WON;
 
+    mBoard->DisableSpeedButton();
+
     Rect aZombieRect = GetZombieRect();
     int aCenterX = aZombieRect.mX + aZombieRect.mWidth / 2;
     int aCenterY = aZombieRect.mY + aZombieRect.mHeight / 2;
