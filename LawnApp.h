@@ -85,6 +85,10 @@ public:
 	ReanimatorCache*				mReanimatorCache;								//+0x824
 	ProfileMgr*						mProfileMgr;									//+0x828
 	PlayerInfo*						mPlayerInfo;									//+0x82C
+	bool							mHardMode;										// 困难模式开关
+	bool							mHardModeAtSessionStart;						// 关卡开始时的困难模式状态（用于生存等多轮关卡）
+	bool							mHardModeAtSessionStartInitialized;				// 是否已初始化
+	bool							mHardModeAtLevelStart;								// 结算界面临时用的关卡困难状态
 	LevelStats*						mLastLevelStats;								//+0x830
 	bool							mCloseRequest;									//+0x834
 	int								mAppCounter;									//+0x838
@@ -113,16 +117,17 @@ public:
 	TypingCheck*					mDanceCheck;									//+0x8AC
 	TypingCheck*					mDaisyCheck;									//+0x8B0
 	TypingCheck*					mSukhbirCheck;									//+0x8B4
-	bool							mMustacheMode;									//+0x8B8
-	bool							mSuperMowerMode;								//+0x8B9
-	bool							mFutureMode;									//+0x8BA
-	bool							mPinataMode;									//+0x8BB
-	bool							mDanceMode;										//+0x8BC
-	bool							mDaisyMode;										//+0x8BD
-	bool							mSukhbirMode;									//+0x8BE
-	TrialType						mTrialType;										//+0x8C0
-	bool							mDebugTrialLocked;								//+0x8C4
-	bool							mMuteSoundsForCutscene;							//+0x8C5
+	TypingCheck*					mLevelCheck;									//+0x8B8
+	bool							mMustacheMode;									//+0x8BC
+	bool							mSuperMowerMode;								//+0x8BD
+	bool							mFutureMode;									//+0x8BE
+	bool							mPinataMode;									//+0x8BF
+	bool							mDanceMode;										//+0x8C0
+	bool							mDaisyMode;										//+0x8C1
+	bool							mSukhbirMode;									//+0x8C2
+	TrialType						mTrialType;										//+0x8C4
+	bool							mDebugTrialLocked;								//+0x8C8
+	bool							mMuteSoundsForCutscene;							//+0x8C9
 
 public:
 	LawnApp();
@@ -151,6 +156,7 @@ public:
 	void							ShowZombatarTOS();
 	void							DoCheatDialog();
 	void							FinishCheatDialog(bool isYes);
+	void							UnlockAllForCheat();
 	void							FinishCreateUserDialog(bool isYes);
 	void							DoConfirmDeleteUserDialog(const SexyString& theName);
 	void							FinishConfirmDeleteUserDialog(bool isYes);
@@ -278,7 +284,10 @@ public:
 	void							KillCreditScreen();
 	static SexyString				Pluralize(int theCount, const SexyChar* theSingular, const SexyChar* thePlural);
 	int								GetNumTrophies(ChallengePage thePage);
+	int								GetNumTrophiesHard(ChallengePage thePage);
+	/*inline*/ bool					HasBeatenChallengeHard(GameMode theGameMode);
 	/*inline*/ bool					EarnedGoldTrophy();
+	/*inline*/ bool					EarnedDiamondTrophy();
 	inline bool						IsRegistered() { return false; }
 	inline bool						IsExpired() { return false; }
 	inline bool						IsDRMConnected() { return false; }
@@ -301,6 +310,7 @@ public:
 	void							CrazyDaveDoneHanding();
 	inline SexyString				GetCurrentLevelName() { return _S("Unknown"); }
 	/*inline*/ int					TrophiesNeedForGoldSunflower();
+	/*inline*/ int					TrophiesNeedForDiamondSunflower();
 	/*inline*/ int					GetCurrentChallengeIndex();
 	void							LoadGroup(const char* theGroupName, int theGroupAveMsToLoad);
 	void							TraceLoadGroup(const char* theGroupName, int theGroupTime, int theTotalGroupWeigth, int theTaskWeight);

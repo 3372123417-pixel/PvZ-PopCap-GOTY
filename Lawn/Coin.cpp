@@ -116,8 +116,8 @@ void Coin::CoinInitialize(int theX, int theY, CoinType theCoinType, CoinMotion t
     }
     else if (mType == CoinType::COIN_TROPHY)
     {
-        mWidth = IMAGE_TROPHY->GetCelWidth();
-        mHeight = IMAGE_TROPHY->GetCelHeight();
+        mWidth = mBoard->mHardModeAtLevelStart ? IMAGE_DIAMOND_TROPHY->GetCelWidth() : IMAGE_TROPHY->GetCelWidth();
+        mHeight = mBoard->mHardModeAtLevelStart ? IMAGE_DIAMOND_TROPHY->GetCelHeight() : IMAGE_TROPHY->GetCelHeight();
         mRenderOrder = Board::MakeRenderOrder(RenderLayer::RENDER_LAYER_ABOVE_UI, 0, 0);
     }
     else if (mType == CoinType::COIN_AWARD_SILVER_SUNFLOWER || mType == CoinType::COIN_AWARD_GOLD_SUNFLOWER)
@@ -920,7 +920,7 @@ void Coin::Draw(Graphics* g)
     }
     else if (mType == CoinType::COIN_TROPHY)
     {
-        aImage = IMAGE_TROPHY_HI_RES;
+        aImage = mBoard->mHardModeAtLevelStart ? IMAGE_DIAMOND_TROPHY_HI_RES : IMAGE_TROPHY_HI_RES;
         aOffsetX -= mWidth / 2;
         aOffsetY -= mHeight / 2;
         aDrawScale *= 0.5f;
@@ -1057,6 +1057,9 @@ void Coin::Collect()
         aIsEndlessAward = true;
     }
 
+    bool aCompensateHardMode = mBoard && mBoard->mHardModeAtLevelStart
+        && !(mApp->IsFirstTimeAdventureMode() && mBoard->mLevel < 11);
+
     if (mType == CoinType::COIN_PRESENT_PLANT || mType == CoinType::COIN_AWARD_PRESENT)
     {
         TOD_ASSERT(mBoard);
@@ -1175,42 +1178,142 @@ void Coin::Collect()
         }
         else if (mApp->IsScaryPotterLevel())
         {
-            if (mType == CoinType::COIN_TROPHY || mType == CoinType::COIN_AWARD_MONEY_BAG)
+            if (mType == CoinType::COIN_TROPHY && mBoard && mBoard->mHardModeAtLevelStart)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
+                FanOutCoins(CoinType::COIN_DIAMOND, 1);
+                if (aCompensateHardMode)
+                {
+                    mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                    FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+                }
+            }
+            else if (mType == CoinType::COIN_TROPHY)
+            {
+                mApp->PlaySample(SOUND_DIAMOND);
+                FanOutCoins(CoinType::COIN_GOLD, 5);
+            }
+            else if (mType == CoinType::COIN_AWARD_MONEY_BAG)
             {
                 mApp->PlayFoley(FoleyType::FOLEY_COIN);
-                FanOutCoins(CoinType::COIN_GOLD, 5);
+                int aNumCoins = 5;
+                if (aCompensateHardMode)
+                    aNumCoins += mBoard->StageHasPool() ? 6 : 5;
+                FanOutCoins(CoinType::COIN_GOLD, aNumCoins);
+            }
+            else
+            {
+                mApp->PlaySample(SOUND_SEEDLIFT);
+                mApp->PlaySample(SOUND_TAP2);
+                if (aCompensateHardMode)
+                {
+                    mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                    FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+                }
             }
         }
         else if (mApp->IsAdventureMode() && mBoard->mLevel == 50)
         {
+            mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
             FanOutCoins(CoinType::COIN_DIAMOND, 3);
+            if (aCompensateHardMode)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+            }
         }
         else if (mType == CoinType::COIN_AWARD_GOLD_SUNFLOWER)
         {
-            FanOutCoins(CoinType::COIN_DIAMOND, 5);
+            mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
+            if (mBoard && mBoard->mHardModeAtLevelStart)
+            {
+                FanOutCoins(CoinType::COIN_DIAMOND, 7);
+            }
+            else
+            {
+                FanOutCoins(CoinType::COIN_DIAMOND, 5);
+            }
+            if (aCompensateHardMode)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+            }
         }
         else if (mApp->IsFirstTimeAdventureMode() && mBoard->mLevel == 4)
         {
             mApp->PlaySample(SOUND_SHOVEL);
+            if (aCompensateHardMode)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+            }
         }
         else if (mApp->IsFirstTimeAdventureMode() && (mBoard->mLevel == 24 || mBoard->mLevel == 34 || mBoard->mLevel == 44))
         {
             mApp->PlaySample(SOUND_TAP2);
+            if (aCompensateHardMode)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+            }
         }
         else if (mType == CoinType::COIN_TROPHY)
         {
-            mApp->PlaySample(SOUND_DIAMOND);
-            FanOutCoins(CoinType::COIN_DIAMOND, 1);
+            if (mBoard && mBoard->mHardModeAtLevelStart)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
+            }
+            else if (mBoard && mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_FINAL_BOSS)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
+            }
+            else
+            {
+                mApp->PlaySample(SOUND_DIAMOND);
+            }
+
+            if (mBoard && mBoard->mHardModeAtLevelStart)
+            {
+                if (!mApp->HasBeatenChallenge(mApp->mGameMode))
+                    FanOutCoins(CoinType::COIN_DIAMOND, 3);  // 首次困难通关，3颗钻石
+                else
+                    FanOutCoins(CoinType::COIN_DIAMOND, 2);  // 金奖杯升级钻石，2颗钻石
+            }
+            else
+            {
+                FanOutCoins(CoinType::COIN_DIAMOND, 1);  // 普通金奖杯，1颗钻石
+            }
+
+            if (aCompensateHardMode)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+            }
         }
         else if (mType == CoinType::COIN_AWARD_MONEY_BAG)
         {
-            mApp->PlayFoley(FoleyType::FOLEY_COIN);
-            FanOutCoins(CoinType::COIN_GOLD, 5);
+            if (mBoard && mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_FINAL_BOSS)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
+            }
+            else if (mBoard && mBoard->mHardModeAtLevelStart && !mApp->IsAdventureMode())
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_WINMUSIC);
+            }
+            int aNumCoins = 5;
+            if (aCompensateHardMode)
+                aNumCoins += mBoard->StageHasPool() ? 6 : 5;
+            FanOutCoins(CoinType::COIN_GOLD, aNumCoins);
         }
         else
         {
             mApp->PlaySample(SOUND_SEEDLIFT);
             mApp->PlaySample(SOUND_TAP2);
+            if (aCompensateHardMode)
+            {
+                mApp->PlayFoley(FoleyType::FOLEY_COIN);
+                FanOutCoins(CoinType::COIN_GOLD, mBoard->StageHasPool() ? 6 : 5);
+            }
         }
 
         mApp->AddTodParticle(mPosX + 30.0f, mPosY + 30.0f, mRenderOrder + 1, ParticleEffect::PARTICLE_STARBURST);
@@ -1340,9 +1443,23 @@ void Coin::PlayCollectSound()
         return;
     }
 
-    if (mType == CoinType::COIN_DIAMOND)
+    if (mType == CoinType::COIN_DIAMOND || mType == CoinType::COIN_AWARD_BAG_DIAMOND)
     {
         mApp->PlaySample(SOUND_DIAMOND);
+        return;
+    }
+
+    if (mType == CoinType::COIN_TROPHY || 
+        mType == CoinType::COIN_AWARD_SILVER_SUNFLOWER || 
+        mType == CoinType::COIN_AWARD_GOLD_SUNFLOWER)
+    {
+        mApp->PlaySample(SOUND_DIAMOND);
+        return;
+    }
+
+    if (mType == CoinType::COIN_AWARD_MONEY_BAG)
+    {
+        mApp->PlayFoley(FoleyType::FOLEY_COIN);
         return;
     }
 

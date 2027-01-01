@@ -861,18 +861,20 @@ void Challenge::BeghouledScore(int theGridX, int theGridY, int theNumPlants, int
 	{
 		if (!mBoard->mAdvice->IsBeingDisplayed())
 		{
-			std::string aMsg = TodReplaceNumberString("[ADVICE_BEGHOULED_MATCH_3]", "{SCORE}", BEGHOULED_WINNING_SCORE);
+			int aWinningScore = mBoard->mHardModeAtLevelStart ? 100 : BEGHOULED_WINNING_SCORE;
+			std::string aMsg = TodReplaceNumberString("[ADVICE_BEGHOULED_MATCH_3]", "{SCORE}", aWinningScore);
 			mBoard->DisplayAdvice(aMsg, MESSAGE_STYLE_HINT_FAST, ADVICE_BEGHOULED_MATCH_3);
 		}
-		if (mChallengeScore >= BEGHOULED_WINNING_SCORE - 5)
+		if (mChallengeScore >= (mBoard->mHardModeAtLevelStart ? 100 : BEGHOULED_WINNING_SCORE) - 5)
 		{
 			mBoard->DisplayAdvice("[ADVICE_BEGHOULED_ALMOST_THERE]", MESSAGE_STYLE_HINT_FAST, ADVICE_ALMOST_THERE);
 		}
 	}
 
-	if (mChallengeScore >= BEGHOULED_WINNING_SCORE)
+	int aWinningScore = mBoard->mHardModeAtLevelStart ? 100 : BEGHOULED_WINNING_SCORE;
+	if (mChallengeScore >= aWinningScore)
 	{
-		mChallengeScore = BEGHOULED_WINNING_SCORE;
+		mChallengeScore = aWinningScore;
 		SpawnLevelAward(theGridX, theGridY);
 		mBoard->ClearAdvice(ADVICE_NONE);
 	}
@@ -1513,7 +1515,7 @@ void Challenge::BeghouledFlashAMatch()
 
 void Challenge::UpdateBeghouled()
 {
-	mBoard->mProgressMeterWidth = TodAnimateCurve(0, BEGHOULED_WINNING_SCORE, mChallengeScore, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
+	mBoard->mProgressMeterWidth = TodAnimateCurve(0, (mBoard->mHardModeAtLevelStart ? 100 : BEGHOULED_WINNING_SCORE), mChallengeScore, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
 
 	int aMovingPlant = false;
 	Plant* aPlant = nullptr;
@@ -1979,21 +1981,22 @@ void Challenge::UpdateStormyNight()
 // GOTY @Patoke: 0x426320
 void Challenge::UpdateSlotMachine()
 {
-	int aSunMoney = ClampInt(mBoard->mSunMoney, 0, 2000);
-	if (aSunMoney >= SLOT_MACHINE_WINNING_SCORE - 100)
+	int aWinningScore = mBoard->mHardModeAtLevelStart ? 3000 : SLOT_MACHINE_WINNING_SCORE;
+	int aSunMoney = ClampInt(mBoard->mSunMoney, 0, aWinningScore);
+	if (aSunMoney >= aWinningScore - 100)
 	{
 		mBoard->DisplayAdvice("[ADVICE_ALMOST_THERE]", MESSAGE_STYLE_HINT_FAST, ADVICE_ALMOST_THERE);
 	}
-	if (aSunMoney >= 2000)
+	if (aSunMoney >= aWinningScore)
 	{
 		SpawnLevelAward(4, 2);
 		mBoard->ClearAdvice(ADVICE_NONE);
 	}
-	mBoard->mProgressMeterWidth = TodAnimateCurve(0, SLOT_MACHINE_WINNING_SCORE, aSunMoney, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
+	mBoard->mProgressMeterWidth = TodAnimateCurve(0, aWinningScore, aSunMoney, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
 
 	if (!mBoard->mAdvice->IsBeingDisplayed())
 	{
-		std::string aMsg = TodReplaceNumberString("[ADVICE_SLOT_MACHINE_COLLECT_SUN]", "{SCORE}", SLOT_MACHINE_WINNING_SCORE);
+		std::string aMsg = TodReplaceNumberString("[ADVICE_SLOT_MACHINE_COLLECT_SUN]", "{SCORE}", aWinningScore);
 		mBoard->DisplayAdvice(aMsg, MESSAGE_STYLE_SLOT_MACHINE, ADVICE_SLOT_MACHINE_COLLECT_SUN);
 	}
 
@@ -2230,23 +2233,12 @@ void Challenge::SpawnLevelAward(int theGridX, int theGridY)
 
 	float aPosX = mBoard->GridToPixelX(theGridX, theGridY) + 40;
 	float aPosY = mBoard->GridToPixelY(theGridX, theGridY) + 40;
-	CoinType aCoinType;
-	if (mApp->IsFirstTimeAdventureMode())
-	{
-		aCoinType = COIN_FINAL_SEED_PACKET;
-	}
-	else if (mApp->IsAdventureMode() || mApp->HasBeatenChallenge(mApp->mGameMode))
-	{
-		aCoinType = COIN_AWARD_MONEY_BAG;
-	}
-	else if (mApp->TrophiesNeedForGoldSunflower() == 1)
-	{
-		aCoinType = COIN_AWARD_GOLD_SUNFLOWER;
-	}
-	else
-	{
-		aCoinType = COIN_TROPHY;
-	}
+	CoinType aCoinType = 
+		mApp->IsFirstTimeAdventureMode() ? COIN_FINAL_SEED_PACKET : 
+		mApp->IsAdventureMode() ? COIN_AWARD_MONEY_BAG :
+		mBoard->mHardModeAtLevelStart ? 
+			(mApp->HasBeatenChallengeHard(mApp->mGameMode) ? COIN_AWARD_MONEY_BAG : mApp->TrophiesNeedForDiamondSunflower() == 1 ? COIN_AWARD_GOLD_SUNFLOWER : COIN_TROPHY) :
+		(mApp->HasBeatenChallenge(mApp->mGameMode) ? COIN_AWARD_MONEY_BAG : mApp->TrophiesNeedForGoldSunflower() == 1 ? COIN_AWARD_GOLD_SUNFLOWER : COIN_TROPHY);
 	
 	mBoard->mLevelAwardSpawned = true;
 	mApp->mBoardResult = BOARDRESULT_WON;
@@ -3630,13 +3622,15 @@ void Challenge::ZombiquariumUpdate()
 	}
 	if (!mBoard->mAdvice->IsBeingDisplayed() && !mBoard->mHelpDisplayed[ADVICE_ZOMBIQUARIUM_COLLECT_SUN])
 	{
-		std::string aMsg = TodReplaceNumberString("[ADVICE_ZOMBIQUARIUM_COLLECT_SUN]", "{SCORE}", ZOMBIQUARIUM_WINNING_SCORE);
+		int aWinningScore = mBoard->mHardModeAtLevelStart ? 1500 : ZOMBIQUARIUM_WINNING_SCORE;
+		std::string aMsg = TodReplaceNumberString("[ADVICE_ZOMBIQUARIUM_COLLECT_SUN]", "{SCORE}", aWinningScore);
 		mBoard->DisplayAdvice(aMsg, MESSAGE_STYLE_HINT_TALL_FAST, ADVICE_ZOMBIQUARIUM_COLLECT_SUN);
 	}
 
-	int aScore = ClampInt(mBoard->mSunMoney, 0, ZOMBIQUARIUM_WINNING_SCORE);
-	mBoard->mProgressMeterWidth = TodAnimateCurve(0, ZOMBIQUARIUM_WINNING_SCORE, aScore, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
-	if (aScore >= ZOMBIQUARIUM_WINNING_SCORE - 100)
+	int aWinningScore = mBoard->mHardModeAtLevelStart ? 1500 : ZOMBIQUARIUM_WINNING_SCORE;
+	int aScore = ClampInt(mBoard->mSunMoney, 0, aWinningScore);
+	mBoard->mProgressMeterWidth = TodAnimateCurve(0, aWinningScore, aScore, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
+	if (aScore >= aWinningScore - 100)
 	{
 		mBoard->DisplayAdvice("[ADVICE_ALMOST_THERE]", MESSAGE_STYLE_HINT_TALL_FAST, ADVICE_ALMOST_THERE);
 	}
@@ -3654,7 +3648,7 @@ void Challenge::ZombiquariumUpdate()
 		mBoard->ClearAdvice(ADVICE_ZOMBIQUARIUM_BUY_SNORKEL);
 		mBoard->mTutorialState = TUTORIAL_OFF;
 	}
-	if (aScore >= ZOMBIQUARIUM_WINNING_SCORE && mBoard->mTutorialState == TUTORIAL_ZOMBIQUARIUM_BOUGHT_SNORKEL)
+	if (aScore >= aWinningScore && mBoard->mTutorialState == TUTORIAL_ZOMBIQUARIUM_BOUGHT_SNORKEL)
 	{
 		mBoard->mTutorialState = TUTORIAL_ZOMBIQUARIUM_CLICK_TROPHY;
 		float aPosX = mBoard->mSeedBank->mX + mBoard->mSeedBank->mSeedPackets[1].mX;
@@ -3662,7 +3656,7 @@ void Challenge::ZombiquariumUpdate()
 		mBoard->TutorialArrowShow(aPosX, aPosY);
 		mBoard->DisplayAdvice("[ADVICE_ZOMBIQUARIUM_CLICK_TROPHY]", MESSAGE_STYLE_HINT_TALL_FAST, ADVICE_ZOMBIQUARIUM_CLICK_TROPHY);
 	}
-	else if (aScore < ZOMBIQUARIUM_WINNING_SCORE && mBoard->mTutorialState == TUTORIAL_ZOMBIQUARIUM_CLICK_TROPHY)
+	else if (aScore < aWinningScore && mBoard->mTutorialState == TUTORIAL_ZOMBIQUARIUM_CLICK_TROPHY)
 	{
 		mBoard->TutorialArrowRemove();
 		mBoard->ClearAdvice(ADVICE_ZOMBIQUARIUM_CLICK_TROPHY);
@@ -3793,6 +3787,8 @@ void Challenge::ScaryPotterPopulate()
 		}
 	}
 
+	bool aHardMode = mBoard->mHardModeAtLevelStart;
+
 	if (mApp->IsAdventureMode() && mBoard->mLevel == 35)
 	{
 		switch (mSurvivalStage)
@@ -3804,10 +3800,20 @@ void Challenge::ScaryPotterPopulate()
 			ScaryPotterDontPlaceInCol(3, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(4, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 1, aGridArray, aGridArrayCount);
+			if (aHardMode)
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 3, aGridArray, aGridArrayCount);
+			}
+			else
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 1, aGridArray, aGridArrayCount);
+			}
 			break;
 		case 1:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
@@ -3815,27 +3821,54 @@ void Challenge::ScaryPotterPopulate()
 			ScaryPotterDontPlaceInCol(2, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(3, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			if (aHardMode)
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 7, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
+			else
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
 			break;
 		case 2:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(2, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_DANCER, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 3);
+			if (aHardMode)
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_DANCER, SEED_NONE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 3);
+			}
+			else
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_DANCER, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 3);
+			}
 			break;
 		}
 	}
@@ -3848,122 +3881,176 @@ void Challenge::ScaryPotterPopulate()
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(2, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			if (aHardMode)
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 8, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_DOOR, SEED_NONE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
+			else
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
 			break;
 		case GAMEMODE_SCARY_POTTER_2:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(2, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(8, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 7, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_POTATOMINE, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			if (aHardMode)
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 7, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_POTATOMINE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_POLEVAULTER, SEED_NONE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
+			else
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 7, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_POTATOMINE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
 			break;
 		case GAMEMODE_SCARY_POTTER_3:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 6, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 8, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_DANCER, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			if (aHardMode)
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 5, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_DANCER, SEED_NONE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 8, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
+			else
+			{
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 6, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 4, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 3, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 8, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 2, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_DANCER, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
+				ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			}
 			break;
 		case GAMEMODE_SCARY_POTTER_4:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PUFFSHROOM, 11, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 8, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 7, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PUFFSHROOM, aHardMode ? 7 : 11, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, aHardMode ? 4 : 4, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, aHardMode ? 6 : 4, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, aHardMode ? 4 : 8, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, aHardMode ? 8 : 7, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, aHardMode ? 2 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, aHardMode ? 4 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, aHardMode ? 2 : 2);
 			break;
 		case GAMEMODE_SCARY_POTTER_5:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 6, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PUMPKINSHELL, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_MAGNETSHROOM, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 6, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, 3, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, aHardMode ? 6 : 6, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_MAGNETSHROOM, aHardMode ? 2 : 3, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PUMPKINSHELL, aHardMode ? 2 : 3, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, aHardMode ? 4 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, aHardMode ? 4 : 4, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_HYPNOSHROOM, aHardMode ? 2 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, aHardMode ? 0 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, aHardMode ? 4 : 6, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, aHardMode ? 8 : 5, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, aHardMode ? 0 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, aHardMode ? 3 : 3, aGridArray, aGridArrayCount);
+			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, aHardMode ? 2 : 2);
 			break;
 		case GAMEMODE_SCARY_POTTER_6:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 7, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_TALLNUT, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_THREEPEATER, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_TORCHWOOD, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 7, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_POLEVAULTER, SEED_NONE, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_THREEPEATER, aHardMode ? 2 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, aHardMode ? 4 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_TALLNUT, aHardMode ? 4 : 5, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, aHardMode ? 8 : 7, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_TORCHWOOD, aHardMode ? 0 : 4, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_GARGANTUAR, SEED_NONE, aHardMode ? 1 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, aHardMode ? 2 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_POLEVAULTER, SEED_NONE, aHardMode ? 5 : 5, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, aHardMode ? 4 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, aHardMode ? 0 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, aHardMode ? 5 : 7, aGridArray, aGridArrayCount);
+			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, aHardMode ? 2 : 2);
 			break;
 		case GAMEMODE_SCARY_POTTER_7:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SPIKEWEED, 13, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 10, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SPIKEWEED, aHardMode ? 10 : 13, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, aHardMode ? 4 : 3, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, aHardMode ? 3 : 3, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, aHardMode ? 1 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_TRAFFIC_CONE, SEED_NONE, aHardMode ? 3 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, aHardMode ? 2 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, aHardMode ? 7 : 10, aGridArray, aGridArrayCount);
+			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, aHardMode ? 2 : 2);
 			break;
 		case GAMEMODE_SCARY_POTTER_8:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PUFFSHROOM, 7, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 3, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 8, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 4, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_POGO, SEED_NONE, 4, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, aHardMode ? 4 : 4, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_TALLNUT, aHardMode ? 3 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PUFFSHROOM, aHardMode ? 9 : 7, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, aHardMode ? 4 : 5, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, aHardMode ? 0 : 3, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, aHardMode ? 9 : 8, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_POGO, SEED_NONE, aHardMode ? 5 : 4, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, aHardMode ? 1 : 4, aGridArray, aGridArrayCount);
+			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, aHardMode ? 2 : 2);
 			break;
 		case GAMEMODE_SCARY_POTTER_9:
 			ScaryPotterDontPlaceInCol(0, aGridArray, aGridArrayCount);
 			ScaryPotterDontPlaceInCol(1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, 6, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_THREEPEATER, 2, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_POTATOMINE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PLANTERN, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, 8, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, 5, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_GARGANTUAR, SEED_NONE, 1, aGridArray, aGridArrayCount);
-			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, 2);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_LEFTPEATER, aHardMode ? 6 : 6, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_THREEPEATER, aHardMode ? 2 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SQUASH, aHardMode ? 4 : 5, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_SNOWPEA, aHardMode ? 2 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_WALLNUT, aHardMode ? 1 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PEASHOOTER, aHardMode ? 0 : 2, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_POTATOMINE, aHardMode ? 0 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_SEED, ZOMBIE_INVALID, SEED_PLANTERN, aHardMode ? 0 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_JACK_IN_THE_BOX, SEED_NONE, aHardMode ? 1 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_GARGANTUAR, SEED_NONE, aHardMode ? 1 : 1, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_FOOTBALL, SEED_NONE, aHardMode ? 1 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_PAIL, SEED_NONE, aHardMode ? 5 : 5, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_TRAFFIC_CONE, SEED_NONE, aHardMode ? 4 : 0, aGridArray, aGridArrayCount);
+			ScaryPotterPlacePot(SCARYPOT_ZOMBIE, ZOMBIE_NORMAL, SEED_NONE, aHardMode ? 8 : 8, aGridArray, aGridArrayCount);
+			ScaryPotterChangePotType(GRIDITEM_STATE_SCARY_POT_LEAF, aHardMode ? 2 : 2);
 			break;
 		case GAMEMODE_SCARY_POTTER_ENDLESS:
 		{
@@ -4444,115 +4531,247 @@ void Challenge::IZombieInitLevel()
 		aBrain->mPosY = mBoard->GridToPixelY(0, aRow) + 40;
 	}
 
+	bool aHardMode = mBoard->mHardModeAtLevelStart;
+
 	switch (mApp->mGameMode)
 	{
 	case GAMEMODE_PUZZLE_I_ZOMBIE_1:
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 2);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 3);
-		IZombiePlacePlants(SEED_SUNFLOWER, 7, -1);
-		IZombiePlacePlants(SEED_SQUASH, 3, -1);
-		IZombiePlacePlants(SEED_PEASHOOTER, 6, -1);
-		IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlants(SEED_SQUASH, 3, -1);
+			IZombiePlacePlants(SEED_REPEATER, 4, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 3, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 3, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 7, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 3);
+			IZombiePlacePlants(SEED_SUNFLOWER, 7, -1);
+			IZombiePlacePlants(SEED_SQUASH, 3, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 6, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_2:
-		IZombiePlacePlantInSquare(SEED_SPIKEWEED, 3, 0);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 3);
-		IZombiePlacePlants(SEED_SPIKEWEED, 1, 0);
-		IZombiePlacePlants(SEED_PEASHOOTER, 1, 0);
-		IZombiePlacePlants(SEED_SNOWPEA, 2, 3);
-		IZombiePlacePlants(SEED_SUNFLOWER, 1, 3);
-		IZombiePlacePlants(SEED_SUNFLOWER, 4, -1);
-		IZombiePlacePlants(SEED_SPIKEWEED, 2, -1);
-		IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
-		IZombiePlacePlants(SEED_PEASHOOTER, 4, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlants(SEED_SUNFLOWER, 6, -1);
+			IZombiePlacePlants(SEED_SPIKEWEED, 5, -1);
+			IZombiePlacePlants(SEED_REPEATER, 5, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 4, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_SPIKEWEED, 3, 0);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 3);
+			IZombiePlacePlants(SEED_SPIKEWEED, 1, 0);
+			IZombiePlacePlants(SEED_PEASHOOTER, 1, 0);
+			IZombiePlacePlants(SEED_SNOWPEA, 2, 3);
+			IZombiePlacePlants(SEED_SUNFLOWER, 1, 3);
+			IZombiePlacePlants(SEED_SUNFLOWER, 4, -1);
+			IZombiePlacePlants(SEED_SPIKEWEED, 2, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 4, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_3:
-		IZombiePlacePlantInSquare(SEED_POTATOMINE, 3, 0);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
-		IZombiePlacePlantInSquare(SEED_POTATOMINE, 2, 2);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 4);
-		IZombiePlacePlantInSquare(SEED_TORCHWOOD, 3, 3);
-		IZombiePlacePlants(SEED_TORCHWOOD, 2, -1);
-		IZombiePlacePlants(SEED_SUNFLOWER, 5, -1);
-		IZombiePlacePlants(SEED_PEASHOOTER, 7, -1);
-		IZombiePlacePlants(SEED_SPLITPEA, 1, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlantInSquare(SEED_POTATOMINE, 3, 0);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
+			IZombiePlacePlantInSquare(SEED_POTATOMINE, 2, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 4);
+			IZombiePlacePlantInSquare(SEED_TORCHWOOD, 3, 3);
+			IZombiePlacePlants(SEED_TORCHWOOD, 2, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 4, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 3, -1);
+			IZombiePlacePlants(SEED_SPLITPEA, 3, -1);
+			IZombiePlacePlants(SEED_REPEATER, 3, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_POTATOMINE, 3, 0);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
+			IZombiePlacePlantInSquare(SEED_POTATOMINE, 2, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 4);
+			IZombiePlacePlantInSquare(SEED_TORCHWOOD, 3, 3);
+			IZombiePlacePlants(SEED_TORCHWOOD, 2, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 5, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 7, -1);
+			IZombiePlacePlants(SEED_SPLITPEA, 1, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_4:
-		IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 0);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
-		IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 1);
-		IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 2);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 2);
-		IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 3);
-		IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 4);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 4);
-		IZombiePlacePlants(SEED_PEASHOOTER, 1, 0);
-		IZombiePlacePlants(SEED_SNOWPEA, 1, 1);
-		IZombiePlacePlants(SEED_FUMESHROOM, 2, 2);
-		IZombiePlacePlants(SEED_SNOWPEA, 1, 3);
-		IZombiePlacePlants(SEED_PEASHOOTER, 1, 4);
-		IZombiePlacePlants(SEED_PEASHOOTER, 2, -1);
-		IZombiePlacePlants(SEED_SUNFLOWER, 4, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 0);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 1);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 2);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 3);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 4);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 4);
+			if (Rand(2) == 0)
+			{
+				IZombiePlacePlantInSquare(SEED_WINTERMELON, 0, 2);
+				IZombiePlacePlantInSquare(SEED_FUMESHROOM, 1, 2);
+			}
+			else
+			{
+				IZombiePlacePlantInSquare(SEED_FUMESHROOM, 0, 2);
+				IZombiePlacePlantInSquare(SEED_WINTERMELON, 1, 2);
+			}
+			IZombiePlacePlants(SEED_REPEATER, 2, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 2, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 4, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 0);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 0);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 1);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 2);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 3);
+			IZombiePlacePlantInSquare(SEED_WALLNUT, 3, 4);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 2, 4);
+			IZombiePlacePlants(SEED_PEASHOOTER, 1, 0);
+			IZombiePlacePlants(SEED_SNOWPEA, 1, 1);
+			IZombiePlacePlants(SEED_FUMESHROOM, 2, 2);
+			IZombiePlacePlants(SEED_SNOWPEA, 1, 3);
+			IZombiePlacePlants(SEED_PEASHOOTER, 1, 4);
+			IZombiePlacePlants(SEED_PEASHOOTER, 2, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 4, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_5:
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 2);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 3);
-		IZombiePlacePlants(SEED_CACTUS, 1, 1);
-		IZombiePlacePlants(SEED_CACTUS, 1, 4);
-		IZombiePlacePlants(SEED_MAGNETSHROOM, 1, -1);
-		IZombiePlacePlants(SEED_SUNFLOWER, 5, -1);
-		IZombiePlacePlants(SEED_PEASHOOTER, 8, -1);
-		IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 3);
+			IZombiePlacePlants(SEED_MAGNETSHROOM, 2, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 3, -1);
+			IZombiePlacePlants(SEED_REPEATER, 3, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 2, -1);
+			IZombiePlacePlants(SEED_CACTUS, 3, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 5, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 3, 3);
+			IZombiePlacePlants(SEED_CACTUS, 1, 1);
+			IZombiePlacePlants(SEED_CACTUS, 1, 4);
+			IZombiePlacePlants(SEED_MAGNETSHROOM, 1, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 5, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 8, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_6:
-		IZombiePlacePlantInSquare(SEED_GARLIC, 4, 1);
-		IZombiePlacePlantInSquare(SEED_GARLIC, 4, 3);
-		IZombiePlacePlants(SEED_SUNFLOWER, 3, 1);
-		IZombiePlacePlants(SEED_SUNFLOWER, 3, 3);
-		IZombiePlacePlants(SEED_TORCHWOOD, 2, -1);
-		IZombiePlacePlants(SEED_SUNFLOWER, 2, -1);
-		IZombiePlacePlants(SEED_SPIKEWEED, 3, -1);
-		IZombiePlacePlants(SEED_SNOWPEA, 1, -1);
-		IZombiePlacePlants(SEED_PEASHOOTER, 5, -1);
-		IZombiePlacePlants(SEED_SQUASH, 2, -1);
-		IZombiePlacePlants(SEED_KERNELPULT, 2, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlantInSquare(SEED_GARLIC, 4, 1);
+			IZombiePlacePlantInSquare(SEED_GARLIC, 4, 3);
+			IZombiePlacePlants(SEED_TORCHWOOD, 2, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 6, -1);
+			IZombiePlacePlants(SEED_SQUASH, 3, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 2, -1);
+			IZombiePlacePlants(SEED_WINTERMELON, 1, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 3, -1);
+			IZombiePlacePlants(SEED_SPIKEWEED, 3, -1);
+			IZombiePlacePlants(SEED_KERNELPULT, 3, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_GARLIC, 4, 1);
+			IZombiePlacePlantInSquare(SEED_GARLIC, 4, 3);
+			IZombiePlacePlants(SEED_SUNFLOWER, 3, 1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 3, 3);
+			IZombiePlacePlants(SEED_TORCHWOOD, 2, -1);
+			IZombiePlacePlants(SEED_SUNFLOWER, 2, -1);
+			IZombiePlacePlants(SEED_SPIKEWEED, 3, -1);
+			IZombiePlacePlants(SEED_SNOWPEA, 1, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 5, -1);
+			IZombiePlacePlants(SEED_SQUASH, 2, -1);
+			IZombiePlacePlants(SEED_KERNELPULT, 2, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_7:
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 4, 2);
-		IZombiePlacePlantInSquare(SEED_SUNFLOWER, 4, 4);
-		IZombiePlacePlants(SEED_SUNFLOWER, 6, -1);
-		IZombiePlacePlants(SEED_POTATOMINE, 9, -1);
-		IZombiePlacePlants(SEED_CHOMPER, 8, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 4, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 4, 4);
+			IZombiePlacePlants(SEED_SUNFLOWER, 6, -1);
+			IZombiePlacePlants(SEED_POTATOMINE, 8, -1);
+			IZombiePlacePlants(SEED_CHOMPER, 9, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 4, 2);
+			IZombiePlacePlantInSquare(SEED_SUNFLOWER, 4, 4);
+			IZombiePlacePlants(SEED_SUNFLOWER, 6, -1);
+			IZombiePlacePlants(SEED_POTATOMINE, 9, -1);
+			IZombiePlacePlants(SEED_CHOMPER, 8, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_8:
-		IZombiePlacePlants(SEED_WALLNUT, 3, -1);
-		IZombiePlacePlants(SEED_MAGNETSHROOM, 2, -1);
-		IZombiePlacePlants(SEED_PEASHOOTER, 8, -1);
-		IZombiePlacePlants(SEED_SQUASH, 2, -1);
-		IZombiePlacePlants(SEED_POTATOMINE, 2, -1);
-		IZombiePlacePlants(SEED_SUNFLOWER, 8, -1);
+		IZombiePlacePlants(SEED_WALLNUT, aHardMode ? 3 : 3, -1);
+		IZombiePlacePlants(SEED_MAGNETSHROOM, aHardMode ? 1 : 2, -1);
+		IZombiePlacePlants(SEED_PEASHOOTER, aHardMode ? 4 : 8, -1);
+		IZombiePlacePlants(SEED_SQUASH, aHardMode ? 3 : 2, -1);
+		IZombiePlacePlants(SEED_POTATOMINE, aHardMode ? 2 : 2, -1);
+		IZombiePlacePlants(SEED_SUNFLOWER, aHardMode ? 9 : 8, -1);
+		if (aHardMode)
+		{
+			IZombiePlacePlants(SEED_REPEATER, 3, -1);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_9:
-		IZombiePlacePlantInSquare(SEED_TALLNUT, 5, 1);
-		IZombiePlacePlantInSquare(SEED_TORCHWOOD, 5, 3);
-		IZombiePlacePlants(SEED_POTATOMINE, 4, 0);
-		IZombiePlacePlants(SEED_SUNFLOWER, 2, 0);
-		IZombiePlacePlants(SEED_SUNFLOWER, 2, 1);
-		IZombiePlacePlants(SEED_THREEPEATER, 1, 1);
-		IZombiePlacePlants(SEED_SNOWPEA, 1, 1);
-		IZombiePlacePlants(SEED_SPLITPEA, 1, 1);
-		IZombiePlacePlants(SEED_CHOMPER, 3, 2);
-		IZombiePlacePlants(SEED_SUNFLOWER, 2, 2);
-		IZombiePlacePlants(SEED_SQUASH, 1, 2);
-		IZombiePlacePlants(SEED_PEASHOOTER, 3, 3);
-		IZombiePlacePlants(SEED_SUNFLOWER, 2, 3);
-		IZombiePlacePlants(SEED_SUNFLOWER, 1, 4);
-		IZombiePlacePlants(SEED_FUMESHROOM, 1, 4);
-		IZombiePlacePlants(SEED_SCAREDYSHROOM, 1, 4);
-		IZombiePlacePlants(SEED_STARFRUIT, 1, 4);
-		IZombiePlacePlants(SEED_SPLITPEA, 1, 4);
-		IZombiePlacePlants(SEED_MAGNETSHROOM, 1, 4);
+		if (aHardMode)
+		{
+			IZombiePlacePlantInSquare(SEED_TALLNUT, 5, 1);
+			IZombiePlacePlantInSquare(SEED_TORCHWOOD, 5, 3);
+			IZombiePlacePlants(SEED_SUNFLOWER, 8, -1);
+			IZombiePlacePlants(SEED_POTATOMINE, 4, -1);
+			IZombiePlacePlants(SEED_CHOMPER, 3, -1);
+			IZombiePlacePlants(SEED_PEASHOOTER, 3, -1);
+			IZombiePlacePlants(SEED_SQUASH, 2, -1);
+			IZombiePlacePlants(SEED_SPLITPEA, 2, -1);
+			IZombiePlacePlants(SEED_MAGNETSHROOM, 1, -1);
+			IZombiePlacePlants(SEED_STARFRUIT, 1, -1);
+			IZombiePlacePlants(SEED_THREEPEATER, 1, -1);
+			IZombiePlacePlants(SEED_WINTERMELON, 1, -1);
+			IZombiePlacePlants(SEED_SCAREDYSHROOM, 1, -1);
+			IZombiePlacePlants(SEED_FUMESHROOM, 1, -1);
+		}
+		else
+		{
+			IZombiePlacePlantInSquare(SEED_TALLNUT, 5, 1);
+			IZombiePlacePlantInSquare(SEED_TORCHWOOD, 5, 3);
+			IZombiePlacePlants(SEED_POTATOMINE, 4, 0);
+			IZombiePlacePlants(SEED_SUNFLOWER, 2, 0);
+			IZombiePlacePlants(SEED_SUNFLOWER, 2, 1);
+			IZombiePlacePlants(SEED_THREEPEATER, 1, 1);
+			IZombiePlacePlants(SEED_SNOWPEA, 1, 1);
+			IZombiePlacePlants(SEED_SPLITPEA, 1, 1);
+			IZombiePlacePlants(SEED_CHOMPER, 3, 2);
+			IZombiePlacePlants(SEED_SUNFLOWER, 2, 2);
+			IZombiePlacePlants(SEED_SQUASH, 1, 2);
+			IZombiePlacePlants(SEED_PEASHOOTER, 3, 3);
+			IZombiePlacePlants(SEED_SUNFLOWER, 2, 3);
+			IZombiePlacePlants(SEED_SUNFLOWER, 1, 4);
+			IZombiePlacePlants(SEED_FUMESHROOM, 1, 4);
+			IZombiePlacePlants(SEED_SCAREDYSHROOM, 1, 4);
+			IZombiePlacePlants(SEED_STARFRUIT, 1, 4);
+			IZombiePlacePlants(SEED_SPLITPEA, 1, 4);
+			IZombiePlacePlants(SEED_MAGNETSHROOM, 1, 4);
+		}
 		break;
 	case GAMEMODE_PUZZLE_I_ZOMBIE_ENDLESS:
 	{
@@ -4911,7 +5130,8 @@ void Challenge::SquirrelStart()
 		}
 	}
 	
-	for (int aCount = MAX_SQUIRRELS; aCount > 0; aCount--)
+	int aMaxSquirrels = mBoard->mHardModeAtLevelStart ? 10 : MAX_SQUIRRELS;
+	for (int aCount = aMaxSquirrels; aCount > 0; aCount--)
 	{
 		TodWeightedGridArray* aGrid = TodPickFromWeightedGridArray(aPicks, 45);
 		aGrid->mWeight = 0;
@@ -5083,8 +5303,9 @@ void Challenge::SquirrelUpdate()
 		}
 	}
 
-	mChallengeScore = MAX_SQUIRRELS - SquirrelCountUncaught();
-	mBoard->mProgressMeterWidth = TodAnimateCurve(0, MAX_SQUIRRELS, mChallengeScore, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
+	int aMaxSquirrels = mBoard->mHardModeAtLevelStart ? 10 : MAX_SQUIRRELS;
+	mChallengeScore = aMaxSquirrels - SquirrelCountUncaught();
+	mBoard->mProgressMeterWidth = TodAnimateCurve(0, aMaxSquirrels, mChallengeScore, 0, PROGRESS_METER_COUNTER, CURVE_LINEAR);
 }
 */
 

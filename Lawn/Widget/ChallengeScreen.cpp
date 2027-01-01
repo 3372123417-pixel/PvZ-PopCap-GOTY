@@ -503,6 +503,7 @@ void ChallengeScreen::DrawButton(Graphics* g, int theChallengeIndex)
 			// ▲ 绘制关卡锁定或关卡完成的贴图以及关卡最高记录的文本等
 			// ============================================================================================
 			int aRecord = mApp->mPlayerInfo->mChallengeRecords[theChallengeIndex];
+			int aHardRecord = mApp->mPlayerInfo->mChallengeRecordsHard[theChallengeIndex];
 			if (theChallengeIndex == mUnlockChallengeIndex)
 			{
 				Image* aLockImage = Sexy::IMAGE_LOCK;
@@ -515,29 +516,50 @@ void ChallengeScreen::DrawButton(Graphics* g, int theChallengeIndex)
 				TodDrawImageScaledF(g, aLockImage, aPosX + 24 + mLockShakeX, aPosY + 9 + mLockShakeY, 0.7f, 0.7f);
 				g->SetColorizeImages(false);
 			}
-			else if (aRecord > 0)
+			else if (aChallengeButton->mDisabled)
 			{
-				if (mApp->HasBeatenChallenge(aDef.mChallengeMode))
-				{
-					g->DrawImage(Sexy::IMAGE_MINIGAME_TROPHY, aPosX - 6, aPosY - 2);
-				}
-				else if (mApp->IsEndlessScaryPotter(aDef.mChallengeMode) || mApp->IsEndlessIZombie(aDef.mChallengeMode))
+				TodDrawImageScaledF(g, Sexy::IMAGE_LOCK, aPosX + 24, aPosY + 9, 0.7f, 0.7f);
+			}
+			else if (mApp->IsEndlessScaryPotter(aDef.mChallengeMode) || mApp->IsEndlessIZombie(aDef.mChallengeMode))
+			{
+				// 砸罐子无尽和我是僵尸无尽不使用困难模式单独记录
+				if (aRecord > 0)
 				{
 					SexyString aAchievement = TodReplaceNumberString(_S("[LONGEST_STREAK]"), _S("{STREAK}"), aRecord);
-					Rect aRect(aPosX, aPosY + 15, 96, 200);
-					TodDrawStringWrapped(g, aAchievement, aRect, Sexy::FONT_CONTINUUMBOLD14OUTLINE, Color::White, DS_ALIGN_CENTER);
-					TodDrawStringWrapped(g, aAchievement, aRect, Sexy::FONT_CONTINUUMBOLD14, Color(255, 0, 0), DS_ALIGN_CENTER);
+					size_t aSplitPos = aAchievement.find(_S('\n'));
+					if (aSplitPos != SexyString::npos)
+					{
+						SexyString aLine1 = aAchievement.substr(0, aSplitPos);
+						SexyString aLine2 = aAchievement.substr(aSplitPos + 1);
+						TodDrawString(g, aLine1, aPosX + 48, aPosY + 38, Sexy::FONT_CONTINUUMBOLD14OUTLINE, Color::White, DS_ALIGN_CENTER);
+						TodDrawString(g, aLine1, aPosX + 48, aPosY + 38, Sexy::FONT_CONTINUUMBOLD14, Color(255, 0, 0), DS_ALIGN_CENTER);
+						TodDrawString(g, aLine2, aPosX + 48, aPosY + 56, Sexy::FONT_CONTINUUMBOLD14OUTLINE, Color::White, DS_ALIGN_CENTER);
+						TodDrawString(g, aLine2, aPosX + 48, aPosY + 56, Sexy::FONT_CONTINUUMBOLD14, Color(255, 0, 0), DS_ALIGN_CENTER);
+					}
 				}
-				else if (mApp->IsSurvivalEndless(aDef.mChallengeMode))
+			}
+			else if (mApp->IsSurvivalEndless(aDef.mChallengeMode))
+			{
+				if (aHardRecord > 0)
 				{
-					SexyString aAchievement = mApp->Pluralize(aRecord, _S("[ONE_FLAG]"), _S("[COUNT_FLAGS]"));
+					SexyString aAchievement = TodReplaceNumberString(_S("[COUNT_FLAGS_HARD]"), _S("{COUNT}"), aHardRecord);
+					TodDrawString(g, aAchievement, aPosX + 48, aPosY + 48, Sexy::FONT_CONTINUUMBOLD14OUTLINE, Color::White, DS_ALIGN_CENTER);
+					TodDrawString(g, aAchievement, aPosX + 48, aPosY + 48, Sexy::FONT_CONTINUUMBOLD14, Color(255, 0, 0), DS_ALIGN_CENTER);
+				}
+				else if (aRecord > 0)
+				{
+					SexyString aAchievement = TodReplaceNumberString(_S("[COUNT_FLAGS]"), _S("{COUNT}"), aRecord);
 					TodDrawString(g, aAchievement, aPosX + 48, aPosY + 48, Sexy::FONT_CONTINUUMBOLD14OUTLINE, Color::White, DS_ALIGN_CENTER);
 					TodDrawString(g, aAchievement, aPosX + 48, aPosY + 48, Sexy::FONT_CONTINUUMBOLD14, Color(255, 0, 0), DS_ALIGN_CENTER);
 				}
 			}
-			else if (aChallengeButton->mDisabled)
+			else if (mApp->HasBeatenChallengeHard(aDef.mChallengeMode))
 			{
-				TodDrawImageScaledF(g, Sexy::IMAGE_LOCK, aPosX + 24, aPosY + 9, 0.7f, 0.7f);
+				g->DrawImage(Sexy::IMAGE_MINIGAME_DIAMOND_TROPHY, aPosX - 6, aPosY - 2);
+			}
+			else if (mApp->HasBeatenChallenge(aDef.mChallengeMode))
+			{
+				g->DrawImage(Sexy::IMAGE_MINIGAME_TROPHY, aPosX - 6, aPosY - 2);
 			}
 		}
 		else
@@ -558,14 +580,34 @@ void ChallengeScreen::Draw(Graphics* g)
 		mPageIndex == CHALLENGE_PAGE_PUZZLE ? _S("[SCARY_POTTER]") : _S("[PICK_CHALLENGE]");
 	TodDrawString(g, aTitleString, 400, 58, Sexy::FONT_HOUSEOFTERROR28, Color(220, 220, 220), DS_ALIGN_CENTER);
 
+	int aTrophiesHard = mApp->GetNumTrophiesHard(mPageIndex);
 	int aTrophiesGot = mApp->GetNumTrophies(mPageIndex);
 	int aTrophiesTotal = mPageIndex == CHALLENGE_PAGE_SURVIVAL ? 10 : mPageIndex == CHALLENGE_PAGE_CHALLENGE ? 20 : mPageIndex == CHALLENGE_PAGE_PUZZLE ? 18 : 0;
-	if (aTrophiesTotal > 0)
+	if (aTrophiesHard > 0)
 	{
-		SexyString aTrophyString = StrFormat(_S("%d/%d"), aTrophiesGot, aTrophiesTotal);
-		TodDrawString(g, aTrophyString, 739, 73, Sexy::FONT_DWARVENTODCRAFT15, Color(255, 240, 0), DS_ALIGN_CENTER);
+		TodDrawImageScaledF(g, Sexy::IMAGE_DIAMOND_TROPHY, 718, 26, 0.5f, 0.5f);
+		if (aTrophiesTotal > 0)
+		{
+			SexyString aTrophyStringHard = StrFormat(_S("%d/%d"), aTrophiesHard, aTrophiesTotal);
+			TodDrawString(g, aTrophyStringHard, 739, 73, Sexy::FONT_DWARVENTODCRAFT15, Color(0, 220, 220), DS_ALIGN_CENTER);
+		}
+
+		TodDrawImageScaledF(g, Sexy::IMAGE_TROPHY, 33, 26, 0.5f, 0.5f);
+		if (aTrophiesTotal > 0)
+		{
+			SexyString aTrophyStringGold = StrFormat(_S("%d/%d"), aTrophiesGot, aTrophiesTotal);
+			TodDrawString(g, aTrophyStringGold, 54, 73, Sexy::FONT_DWARVENTODCRAFT15, Color(255, 240, 0), DS_ALIGN_CENTER);
+		}
 	}
-	TodDrawImageScaledF(g, Sexy::IMAGE_TROPHY, 718, 26, 0.5f, 0.5f);
+	else
+	{
+		TodDrawImageScaledF(g, Sexy::IMAGE_TROPHY, 718, 26, 0.5f, 0.5f);
+		if (aTrophiesTotal > 0)
+		{
+			SexyString aTrophyString = StrFormat(_S("%d/%d"), aTrophiesGot, aTrophiesTotal);
+			TodDrawString(g, aTrophyString, 739, 73, Sexy::FONT_DWARVENTODCRAFT15, Color(255, 240, 0), DS_ALIGN_CENTER);
+		}
+	}
 
 	for (int aChallengeMode = 0; aChallengeMode < NUM_CHALLENGE_MODES; aChallengeMode++)
 		DrawButton(g, aChallengeMode);

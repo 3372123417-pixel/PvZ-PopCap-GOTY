@@ -27,6 +27,7 @@ protected:
 		NewOptionsDialog_SoundVolume,
 		NewOptionsDialog_Fullscreen,
 		NewOptionsDialog_HardwareAcceleration,
+		NewOptionsDialog_HardMode,
 	};
 
 public:
@@ -35,11 +36,12 @@ public:
 	Sexy::Slider*			mSfxVolumeSlider;					//+0x160
 	Sexy::Checkbox*			mFullscreenCheckbox;				//+0x164
 	Sexy::Checkbox*			mHardwareAccelerationCheckbox;		//+0x168
-	LawnStoneButton*		mAlmanacButton;						//+0x16C
-	LawnStoneButton*		mBackToMainButton;					//+0x170
-	LawnStoneButton*		mRestartButton;						//+0x174
-	NewLawnButton*			mBackToGameButton;					//+0x178
-	bool					mFromGameSelector;					//+0x17C
+	Sexy::Checkbox*			mHardModeCheckbox;					//+0x16C
+	LawnStoneButton*		mAlmanacButton;						//+0x170
+	LawnStoneButton*		mBackToMainButton;					//+0x174
+	LawnStoneButton*		mRestartButton;						//+0x178
+	NewLawnButton*			mBackToGameButton;					//+0x17C
+	bool					mFromGameSelector;					//+0x180
 
 public:
 	NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector);

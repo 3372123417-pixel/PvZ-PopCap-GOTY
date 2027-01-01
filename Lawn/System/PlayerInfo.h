@@ -85,6 +85,9 @@ public:
     int                 mLastPickedSeedCount;
     bool                mEarnedAchievements[MAX_ACHIEVEMENTS];
     bool                mShownAchievements[MAX_ACHIEVEMENTS];
+    int                 mLastHardMode;                     // 保存困难模式状态
+    int                 mChallengeRecordsHard[100];         // 困难模式挑战记录
+    int                 mFinishedAdventureHard;             // 困难模式完成冒险模式周目数
 
 public:
     PlayerInfo();

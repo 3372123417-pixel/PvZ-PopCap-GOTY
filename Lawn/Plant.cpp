@@ -267,10 +267,14 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
     case SeedType::SEED_WALLNUT:
         mPlantHealth = 4000;
         mBlinkCountdown = 1000 + Sexy::Rand(1000);
+        if (mApp->IsWallnutBowlingLevel() && mBoard && mBoard->mHardModeAtLevelStart)
+            mBlinkCountdown *= 3;
         break;
     case SeedType::SEED_EXPLODE_O_NUT:
         mPlantHealth = 4000;
         mBlinkCountdown = 1000 + Sexy::Rand(1000);
+        if (mApp->IsWallnutBowlingLevel() && mBoard && mBoard->mHardModeAtLevelStart)
+            mBlinkCountdown *= 3;
         break;
     case SeedType::SEED_GIANT_WALLNUT:
         mPlantHealth = 4000;
@@ -3979,6 +3983,10 @@ void Plant::DrawShadow(Sexy::Graphics* g, float theOffsetX, float theOffsetY)
 //0x465A90
 void Plant::Draw(Graphics* g)
 {
+    // 困难模式下隐形食脑者关卡：植物完全不可见
+    if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mBoard && mBoard->mHardModeAtLevelStart)
+        return;
+
     float aOffsetX = 0.0f;
     float aOffsetY = PlantDrawHeightOffset(mBoard, this, mSeedType, mPlantCol, mRow);
     if (Plant::IsFlying(mSeedType) && mSquished)

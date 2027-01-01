@@ -302,7 +302,7 @@ void AwardScreen::Draw(Graphics* g)
     {
         if (!mApp->IsAdventureMode())
         {
-            if (mApp->EarnedGoldTrophy())
+            if ((!mApp->mHardModeAtLevelStart && mApp->EarnedGoldTrophy()) || (mApp->mHardModeAtLevelStart && mApp->EarnedDiamondTrophy()))
             {
                 DrawBottom(g, _S("[BEAT_GAME_MESSAGE1]"), _S("[GOLD_SUNFLOWER_TROPHY]"), _S("[BEAT_GAME_MESSAGE2]"));
                 TodDrawImageCelCenterScaledF(g, Sexy::IMAGE_SUNFLOWER_TROPHY, 325, 65, 1, 0.6f, 0.6f);
@@ -310,7 +310,11 @@ void AwardScreen::Draw(Graphics* g)
             else
             {
                 const char* aMsgChar;
-                if (mApp->IsSurvivalMode())
+                if (mApp->HasBeatenChallenge(mApp->mGameMode))
+                {
+                    aMsgChar = mApp->mHardModeAtLevelStart ? _S("[BEAT_HALLOWEEN_HARD]") : _S("[GET_MORE_TROPHIES]");
+                }
+                else if (mApp->IsSurvivalMode())
                 {
                     int aNumTrophies = mApp->GetNumTrophies(CHALLENGE_PAGE_SURVIVAL);
                     aMsgChar =
@@ -325,8 +329,8 @@ void AwardScreen::Draw(Graphics* g)
                 else
                     aMsgChar = mApp->GetNumTrophies(CHALLENGE_PAGE_CHALLENGE) <= 17 ? _S("[CHALLENGE_UNLOCKED]") : _S("[GET_MORE_TROPHIES]");
 
-                DrawBottom(g, _S("[GOT_TROPHY]"), _S("[TROPHY]"), aMsgChar);
-                g->DrawImage(Sexy::IMAGE_TROPHY_HI_RES, BOARD_WIDTH / 2 - Sexy::IMAGE_TROPHY_HI_RES->mWidth / 2, 137);
+                DrawBottom(g, _S("[GOT_TROPHY]"), mApp->mHardModeAtLevelStart ? _S("[TROPHY_HARD]") : _S("[TROPHY]"), aMsgChar);
+                g->DrawImage(mApp->mHardModeAtLevelStart ? Sexy::IMAGE_DIAMOND_TROPHY_HI_RES : Sexy::IMAGE_TROPHY_HI_RES, BOARD_WIDTH / 2 - (mApp->mHardModeAtLevelStart ? Sexy::IMAGE_DIAMOND_TROPHY_HI_RES : Sexy::IMAGE_TROPHY_HI_RES)->mWidth / 2, 137);
             }
         }
         else if (aLevel == 5)

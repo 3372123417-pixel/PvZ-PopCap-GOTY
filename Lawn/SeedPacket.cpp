@@ -290,7 +290,7 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		theSeedType == SeedType::SEED_SLOT_MACHINE_SUN ? 5 :
 		theSeedType == SeedType::SEED_SLOT_MACHINE_DIAMOND ? 6 :
 		theSeedType == SeedType::SEED_ZOMBIQUARIUM_SNORKLE ? 7 :
-		theSeedType == SeedType::SEED_ZOMBIQUARIUM_TROPHY ? 8 :
+		theSeedType == SeedType::SEED_ZOMBIQUARIUM_TROPHY ? 10 :
 		theSeedType >= SeedType::SEED_ZOMBIE_NORMAL && theSeedType <= SeedType::SEED_ZOMBIE_IMP ? 9 : 2;
 
 	if (g->mScaleX > 1)
@@ -556,7 +556,12 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		}
 		else
 		{
-			aCostStr = StrFormat(_S("%d"), Plant::GetCost(theSeedType, theImitaterType));
+			int aCost = Plant::GetCost(theSeedType, theImitaterType);
+			if (gLawnApp->mBoard && gLawnApp->mBoard->mHardModeAtLevelStart && aSeedType == SeedType::SEED_ZOMBIQUARIUM_TROPHY)
+			{
+				aCost = 1500;
+			}
+			aCostStr = StrFormat(_S("%d"), aCost);
 		}
 
 		Font* aTextFont = Sexy::FONT_PICO129;

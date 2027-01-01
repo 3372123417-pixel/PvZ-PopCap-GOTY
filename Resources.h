@@ -76,9 +76,14 @@ namespace Sexy
         IMAGE_FLAGMETER_ID,
         IMAGE_FLAGMETERLEVELPROGRESS_ID,
         IMAGE_FLAGMETERPARTS_ID,
+        IMAGE_FLAGMETERPARTS_HARD_ID,
         IMAGE_TROPHY_ID,
         IMAGE_TROPHY_HI_RES_ID,
         IMAGE_MINIGAME_TROPHY_ID,
+        IMAGE_DIAMOND_SUNFLOWER_TROPHY_ID,
+        IMAGE_DIAMOND_TROPHY_ID,
+        IMAGE_DIAMOND_TROPHY_HI_RES_ID,
+        IMAGE_MINIGAME_DIAMOND_TROPHY_ID,
         IMAGE_ZOMBIE_NOTE_SMALL_ID,
         IMAGE_TACO_ID,
         IMAGE_CARKEYS_ID,
@@ -1170,6 +1175,7 @@ namespace Sexy
     extern Image*       IMAGE_POOLSPARKLY;                                      //0x6A75B8
     extern Image*       IMAGE_REANIM_ZOMBIE_DISCO_OUTERARM_HAND;              //0x6A75BC
     extern Image*       IMAGE_FLAGMETERPARTS;                                   //0x6A75C0
+    extern Image*       IMAGE_FLAGMETERPARTS_HARD;                              // 困难模式进度条部件纹理
     extern Image*       IMAGE_REANIM_ZOMBIE_GARGANTUAR_BODY1_2;                 //0x6A75C4
     extern Font*        FONT_HOUSEOFTERROR20;                                   //0x6A75C8
     extern Image*       IMAGE_ZEN_GARDENGLOVE;                                  //0x6A75CC
@@ -1347,6 +1353,10 @@ namespace Sexy
     extern Image*	    IMAGE_REANIM_ZOMBIE_BOSS_JAW_DAMAGE1;                   //0x6A7858
     extern Image*	    IMAGE_OPTIONS_SLIDERSLOT;                               //0x6A785C
     extern Image*       IMAGE_MINIGAME_TROPHY;                                  //0x6A7860
+    extern Image*       IMAGE_DIAMOND_SUNFLOWER_TROPHY;                         //0x6A7864
+    extern Image*       IMAGE_DIAMOND_TROPHY;                                   //0x6A7868
+    extern Image*       IMAGE_DIAMOND_TROPHY_HI_RES;                            //0x6A786C
+    extern Image*       IMAGE_MINIGAME_DIAMOND_TROPHY;                          //0x6A7870
     extern Image*       IMAGE_DIALOG_CENTERLEFT;                                //0x6A7864
     extern Image*	    IMAGE_STORE_PVZICON;                                    //0x6A7868
     extern int          SOUND_FLOOP;                                            //0x6A786C

@@ -121,6 +121,8 @@ SeedChooserScreen::SeedChooserScreen()
 	mImitaterButton->Resize(464, 515, Sexy::IMAGE_IMITATERSEED->mWidth, Sexy::IMAGE_IMITATERSEED->mHeight);
 	mImitaterButton->mParentWidget = this;
 
+	mApp->mHardMode = (mApp->mPlayerInfo->mLastHardMode == 1);
+
 	mRepickButton = new GameButton(SeedChooserScreen::SeedChooserScreen_Repick);
 	mRepickButton->mButtonImage = Sexy::IMAGE_REPICK;
 	mRepickButton->mOverImage = Sexy::IMAGE_REPICK_HIGHLIGHTED;
@@ -429,6 +431,20 @@ void SeedChooserScreen::Draw(Graphics* g)
 	aBoardFrameG.mTransY -= mY;
 	mMenuButton->Draw(&aBoardFrameG);
 	mToolTip->Draw(g);
+
+	// 困难模式提示文字
+	// 生存模式等多轮关卡中，显示实际关卡难度（mHardModeAtLevelStart）而非当前设置（mHardMode）
+	bool aShowHardMode = mBoard ? mBoard->mHardModeAtLevelStart : mApp->mHardMode;
+	if (aShowHardMode)
+	{
+		int aHardModeX = 666;
+		int aHardModeY = 565;
+		if (!mApp->CanShowAlmanac() && !mApp->CanShowStore())
+		{
+			aHardModeY = aHardModeY + 20;
+		}
+		TodDrawString(g, _S("Hard Mode Is Active"), aHardModeX, aHardModeY, Sexy::FONT_DWARVENTODCRAFT15, Color(255, 0, 0), DS_ALIGN_CENTER);
+	}
 }
 
 //0x484C30
@@ -1266,6 +1282,8 @@ void SeedChooserScreen::CloseSeedChooser()
 		}
 		mApp->mPlayerInfo->mLastPickedSeedCount = aCount;
 		mApp->mPlayerInfo->SaveLastPickedSeeds();
+		mApp->mPlayerInfo->mLastHardMode = mApp->mHardMode ? 1 : 0;
+		mApp->mPlayerInfo->SaveDetails();
 	}
 
 	mBoard->mCutScene->EndSeedChooser();

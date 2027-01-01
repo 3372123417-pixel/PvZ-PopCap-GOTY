@@ -639,6 +639,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
         mZombieAttackRect = Rect(0, 0, 0, 0);
         aRenderLayer = RenderLayer::RENDER_LAYER_TOP;
         mBodyHealth = mApp->IsAdventureMode() ? 40000 : 60000;
+        if (mBoard && mBoard->mHardModeAtLevelStart)
+            mBodyHealth = mApp->IsAdventureMode() ? 50000 : 80000;  // 困难模式：冒险5-10五万，小游戏八万
         if (IsOnBoard())
         {
             PlayZombieReanim("anim_enter", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 12.0f);
@@ -7324,17 +7326,35 @@ bool Zombie::TrySpawnLevelAward()
     }
     else if (!mApp->IsAdventureMode())
     {
-        if (mApp->HasBeatenChallenge(mApp->mGameMode))
+        if (mBoard->mHardModeAtLevelStart)
         {
-            aCoinType = CoinType::COIN_AWARD_MONEY_BAG;
-        }
-        else if (mApp->TrophiesNeedForGoldSunflower() == 1)
-        {
-            aCoinType = CoinType::COIN_AWARD_GOLD_SUNFLOWER;
+            if (mApp->HasBeatenChallengeHard(mApp->mGameMode))
+            {
+                aCoinType = CoinType::COIN_AWARD_MONEY_BAG;
+            }
+            else if (mApp->TrophiesNeedForDiamondSunflower() == 1)
+            {
+                aCoinType = CoinType::COIN_AWARD_GOLD_SUNFLOWER;
+            }
+            else
+            {
+                aCoinType = CoinType::COIN_TROPHY;
+            }
         }
         else
         {
-            aCoinType = CoinType::COIN_TROPHY;
+            if (mApp->HasBeatenChallenge(mApp->mGameMode))
+            {
+                aCoinType = CoinType::COIN_AWARD_MONEY_BAG;
+            }
+            else if (mApp->TrophiesNeedForGoldSunflower() == 1)
+            {
+                aCoinType = CoinType::COIN_AWARD_GOLD_SUNFLOWER;
+            }
+            else
+            {
+                aCoinType = CoinType::COIN_TROPHY;
+            }
         }
     }
     else
@@ -10088,8 +10108,9 @@ void Zombie::BossBungeeAttack()
 void Zombie::BossBungeeSpawn()
 {
     mZombiePhase = ZombiePhase::PHASE_BOSS_BUNGEES_DROP;
+    int aNumBungees = mBoard->mHardModeAtLevelStart ? 5 : NUM_BOSS_BUNGEES;
 
-    for (int i = 0; i < NUM_BOSS_BUNGEES; i++)
+    for (int i = 0; i < aNumBungees; i++)
     {
         Zombie* aZombie = mBoard->AddZombieInRow(ZombieType::ZOMBIE_BUNGEE, 0, 0);
         if (aZombie == nullptr)
@@ -10104,8 +10125,9 @@ void Zombie::BossBungeeSpawn()
 void Zombie::BossBungeeLeave()
 {
     mZombiePhase = ZombiePhase::PHASE_BOSS_BUNGEES_LEAVE;
+    int aNumBungees = mBoard->mHardModeAtLevelStart ? 5 : NUM_BOSS_BUNGEES;
 
-    for (int i = 0; i < NUM_BOSS_BUNGEES; i++)
+    for (int i = 0; i < aNumBungees; i++)
     {
         Zombie* aZombie = mBoard->ZombieTryToGet(mFollowerZombieID[i]);
         if (aZombie && aZombie->mButteredCounter > 0)
@@ -10121,7 +10143,8 @@ void Zombie::BossBungeeLeave()
 bool Zombie::BossAreBungeesDone()
 {
     int aBungeesRemaining = 0;
-    for (int i = 0; i < NUM_BOSS_BUNGEES; i++)
+    int aNumBungees = mBoard->mHardModeAtLevelStart ? 5 : NUM_BOSS_BUNGEES;
+    for (int i = 0; i < aNumBungees; i++)
     {
         Zombie* aZombie = mBoard->ZombieTryToGet(mFollowerZombieID[i]);
         if (aZombie)

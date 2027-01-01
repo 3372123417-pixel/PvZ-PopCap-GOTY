@@ -7,7 +7,7 @@
 #include "../../SexyAppFramework/Buffer.h"
 #include "../../SexyAppFramework/SexyAppBase.h"
 
-static int gUserVersion = 12;
+static int gUserVersion = 13;
 
 PlayerInfo::PlayerInfo()
 {
@@ -44,6 +44,10 @@ void PlayerInfo::SyncDetails(DataSync& theSync)
 	for (int i = 0; i < 100; i++)
 	{
 		theSync.SyncLong(mChallengeRecords[i]);
+	}
+	for (int i = 0; i < 100; i++)
+	{
+		theSync.SyncLong(mChallengeRecordsHard[i]);
 	}
 	for (int i = 0; i < 80; i++)
 	{
@@ -87,6 +91,8 @@ void PlayerInfo::SyncDetails(DataSync& theSync)
 			mShownAchievements[i] = mEarnedAchievements[i];
 		}
 	}
+	theSync.SyncLong(mLastHardMode);
+	theSync.SyncLong(mFinishedAdventureHard);
 }
 
 //0x469400
@@ -279,6 +285,9 @@ void PlayerInfo::DeleteUserFiles()
 	std::string aLastPickedFile = GetAppDataFolder() + StrFormat("userdata/lastpicked_%d.dat", mId);
 	gSexyAppBase->EraseFile(aLastPickedFile);
 
+	std::string aHardModeFile = GetAppDataFolder() + StrFormat("userdata/hardmode_%d.dat", mId);
+	gSexyAppBase->EraseFile(aHardModeFile);
+
 	for (int i = 0; i < (int)GameMode::NUM_GAME_MODES; i++)
 	{
 		std::string aFileName = GetSavedGameName((GameMode)i, mId);
@@ -293,6 +302,7 @@ void PlayerInfo::Reset()
 	mCoins = 0;
 	mFinishedAdventure = 0;
 	memset(mChallengeRecords, 0, sizeof(mChallengeRecords));
+	memset(mChallengeRecordsHard, 0, sizeof(mChallengeRecordsHard));
 	memset(mPurchases, 0, sizeof(mPurchases));
 	mPlayTimeActivePlayer = 0;
 	mPlayTimeInactivePlayer = 0;
@@ -325,6 +335,8 @@ void PlayerInfo::Reset()
 	memset(mLastPickedSeeds, 0, sizeof(mLastPickedSeeds));
 	memset(mLastPickedImitaterTypes, 0, sizeof(mLastPickedImitaterTypes));
 	mLastPickedSeedCount = 0;
+	mLastHardMode = 0;
+	mFinishedAdventureHard = 0;
 }
 
 void PlayerInfo::AddCoins(int theAmount)
@@ -345,6 +357,7 @@ void PlayerInfo::ResetChallengeRecord(GameMode theGameMode)
 	int aGameMode = (int)theGameMode - (int)GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
 	TOD_ASSERT(aGameMode >= 0 && aGameMode <= NUM_CHALLENGE_MODES);
 	mChallengeRecords[aGameMode] = 0;
+	mChallengeRecordsHard[aGameMode] = 0;
 }
 
 //0x469A00

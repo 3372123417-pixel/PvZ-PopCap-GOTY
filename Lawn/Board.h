@@ -205,6 +205,7 @@ public:
 	bool							mDanceMode;												//+0x5765
 	bool							mDaisyMode;												//+0x5766
 	bool							mSukhbirMode;											//+0x5767
+	bool							mHardModeAtLevelStart;									// 关卡开始时的困难模式状态（用于生存等多轮关卡）
 	BoardResult						mPrevBoardResult;										//+0x5768
 	int								mTriggeredLawnMowers;									//+0x576C
 	int								mPlayTimeActiveLevel;									//+0x5770
