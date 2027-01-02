@@ -3063,10 +3063,14 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 		return PlantingReason::PLANTING_NOT_HERE;
 	}
 
-	// 紫卡植物现在可以直接种植，原版升级限制已移除
+	// 紫卡植物（升级植物）需要升级目标，不能直接种在空地上
+	if (!mApp->mEasyPlantingCheat && Plant::IsUpgrade(theSeedType))
+	{
+		return PlantingReason::PLANTING_NEEDS_UPGRADE;
+	}
 	if (theSeedType == SeedType::SEED_COBCANNON && !IsValidCobCannonSpot(theGridX, theGridY))
 	{
-		return PlantingReason::PLANTING_OK;
+		return PlantingReason::PLANTING_NEEDS_UPGRADE;
 	}
 	else if (theSeedType == SeedType::SEED_CATTAIL && aGridSquare != GridSquareType::GRIDSQUARE_POOL)
 	{
