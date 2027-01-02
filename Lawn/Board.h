@@ -116,7 +116,12 @@ public:
 	SeedBank*						mSeedBank;												//+0x144
 	GameButton*						mMenuButton;											//+0x148
 	GameButton*						mStoreButton;											//+0x14C
-	bool							mIgnoreMouseUp;											//+0x150
+	GameButton*						mSpeedButton;											//+0x150
+	bool							mSpeedButtonDisabled;									//+0x154
+	bool							mSpeedButton2x;											//+0x155
+	bool							mIgnoreMouseUp;											//+0x156
+	bool							mLongPressCollecting;									//+0x157
+	int								mMouseDownTicks;										//+0x158
 	ToolTipWidget*					mToolTip;												//+0x154
 	Font*							mDebugFont;												//+0x158
 	CutScene*						mCutScene;												//+0x15C
@@ -200,6 +205,7 @@ public:
 	bool							mDanceMode;												//+0x5765
 	bool							mDaisyMode;												//+0x5766
 	bool							mSukhbirMode;											//+0x5767
+	bool							mHardModeAtLevelStart;									// 关卡开始时的困难模式状态（用于生存等多轮关卡）
 	BoardResult						mPrevBoardResult;										//+0x5768
 	int								mTriggeredLawnMowers;									//+0x576C
 	int								mPlayTimeActiveLevel;									//+0x5770
@@ -338,6 +344,7 @@ public:
 	bool							IterateCoins(Coin*& theCoin);
 	bool							IterateLawnMowers(LawnMower*& theLawnMower);
 	bool							IterateParticles(TodParticleSystem*& theParticle);
+	void							AdjustParticlesForRoof();
 	bool							IterateReanimations(Reanimation*& theReanimation);
 	bool							IterateGridItems(GridItem*& theGridItem);
 	/*inline*/ Zombie*				AddZombieInRow(ZombieType theZombieType, int theRow, int theFromWave);
@@ -461,6 +468,8 @@ public:
 	void							FreezeEffectsForCutscene(bool theFreeze);
 	void							LoadBackgroundImages();
 	bool							CanUseGameObject(GameObjectType theGameObject);
+	void							DisableSpeedButton();
+	void							EnableSpeedButton();
 	void							SetMustacheMode(bool theEnableMustache);
 	int								CountCoinByType(CoinType theCoinType);
 	void							SetSuperMowerMode(bool theEnableSuperMower);

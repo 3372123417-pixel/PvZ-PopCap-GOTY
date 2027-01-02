@@ -6075,26 +6075,15 @@ void SexyAppBase::Init()
 
 	if (CheckForVista())
 	{
-		HMODULE aMod;
-		SHGetFolderPathFunc aFunc = (SHGetFolderPathFunc)GetSHGetFolderPath("shell32.dll", &aMod);
-		if (aFunc == NULL || aMod == NULL)
-			SHGetFolderPathFunc aFunc = (SHGetFolderPathFunc)GetSHGetFolderPath("shfolder.dll", &aMod);
+		char aPath[MAX_PATH];
+		GetModuleFileNameA(NULL, aPath, MAX_PATH);
+		std::string aDataPath = GetFileDir(aPath);
+		SetAppDataFolder(aDataPath + "\\");
+		MkDir(GetAppDataFolder() + "userdata");
 
-		if (aMod != NULL)
+		if (mDemoFileName.length() < 2 || (mDemoFileName[1] != ':' && mDemoFileName[2] != '\\'))
 		{
-			char aPath[MAX_PATH];
-			aFunc(NULL, CSIDL_COMMON_APPDATA, NULL, SHGFP_TYPE_CURRENT, aPath);
-
-			std::string aDataPath = RemoveTrailingSlash(aPath) + "\\" + mFullCompanyName + "\\" + mProdName;
-			SetAppDataFolder(aDataPath + "\\");
-			//MkDir(aDataPath);
-			//AllowAllAccess(aDataPath);
-			if (mDemoFileName.length() < 2 || (mDemoFileName[1] != ':' && mDemoFileName[2] != '\\'))
-			{
-				mDemoFileName = GetAppDataFolder() + mDemoFileName;
-			}
-
-			FreeLibrary(aMod);
+			mDemoFileName = GetAppDataFolder() + mDemoFileName;
 		}
 	}
 	

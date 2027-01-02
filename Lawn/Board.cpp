@@ -153,6 +153,7 @@ mGargantuarsKillsByCornCob = 0;
 	mDanceMode = mApp->mDanceMode;
 	mDaisyMode = mApp->mDaisyMode;
 	mSukhbirMode = mApp->mSukhbirMode;
+	mHardModeAtLevelStart = mApp->mHardModeAtSessionStart;
 	mShowShovel = false;
 	mToolTip = new ToolTipWidget();
 	mDebugFont = new SysFont("Arial Unicode MS", 10, true, false, false);
@@ -168,7 +169,19 @@ mGargantuarsKillsByCornCob = 0;
 	mMenuButton = new GameButton(0);
 	mMenuButton->mDrawStoneButton = true;
 	mStoreButton = nullptr;
+	mSpeedButton = new GameButton(2);
+	mSpeedButton->mBtnNoDraw = true;
+	mSpeedButton->SetLabel("");
+	mSpeedButton->Resize(740, 32, Sexy::IMAGE_FF1->mWidth, Sexy::IMAGE_FF1->mHeight);
+	mSpeedButton->mParentWidget = this;
+	mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+	mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+	mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+	mSpeedButton2x = false;
+	mSpeedButtonDisabled = false;
 	mIgnoreMouseUp = false;
+	mLongPressCollecting = false;
+	mMouseDownTicks = 0;
 
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM)
 	{
@@ -211,6 +224,10 @@ mGargantuarsKillsByCornCob = 0;
 //0x408670、0x408690
 Board::~Board()
 {
+	if (mSpeedButton2x)
+	{
+		mSpeedButton2x = false;
+	}
 	delete mAdvice;
 	delete mCursorObject;
 	delete mCursorPreview;
@@ -222,6 +239,10 @@ Board::~Board()
 	if (mStoreButton)
 	{
 		delete mStoreButton;
+	}
+	if (mSpeedButton)
+	{
+		delete mSpeedButton;
 	}
 	mZombies.DataArrayDispose();
 	mPlants.DataArrayDispose();
@@ -622,8 +643,12 @@ void Board::PickZombieWaves()
 				 aGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT || aGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS ||
 				 aGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL)
 			mNumWaves = 20;
+		else if (aGameMode == GameMode::GAMEMODE_CHALLENGE_COLUMN)
+		{
+			mNumWaves = mHardModeAtLevelStart ? 40 : 30;
+		}
 		else if (mApp->IsStormyNightLevel() || mApp->IsLittleTroubleLevel() || mApp->IsBungeeBlitzLevel() ||
-				 aGameMode == GameMode::GAMEMODE_CHALLENGE_COLUMN || mApp->IsShovelLevel() || aGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2 ||
+				 mApp->IsShovelLevel() || aGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2 ||
 				 aGameMode == GameMode::GAMEMODE_CHALLENGE_WALLNUT_BOWLING_2 || aGameMode == GameMode::GAMEMODE_CHALLENGE_POGO_PARTY)
 			mNumWaves = 30;
 		else
@@ -700,11 +725,22 @@ void Board::PickZombieWaves()
 		// 部分关卡的多倍出怪
 		if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_COLUMN)
 		{
-			aZombiePoints *= 6;
+			aZombiePoints *= mHardModeAtLevelStart ? 5 : 6;
 		}
-		else if (mApp->IsLittleTroubleLevel() || mApp->IsWallnutBowlingLevel())
+		else if (mApp->IsWallnutBowlingLevel())
 		{
-			aZombiePoints *= 4;
+			if (mHardModeAtLevelStart)
+			{
+				aZombiePoints *= 5;  // 困难模式5倍出怪（不应用额外的×2加成）
+			}
+			else
+			{
+				aZombiePoints *= 4;  // 普通模式4倍出怪
+			}
+		}
+		else if (mApp->IsLittleTroubleLevel())
+		{
+			aZombiePoints *= mHardModeAtLevelStart ? 6 : 4;
 		}
 		else if (mApp->IsMiniBossLevel())
 		{
@@ -714,7 +750,28 @@ void Board::PickZombieWaves()
 		{
 			aZombiePoints *= 3;
 		}
-		else if (mApp->IsShovelLevel() || mApp->IsBungeeBlitzLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL)
+		else if (mApp->IsShovelLevel())
+		{
+			aZombiePoints *= 2;
+		}
+		else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT)
+		{
+			// 传送门：普通模式2倍，困难模式3倍（不应用额外的×2加成）
+			aZombiePoints *= mHardModeAtLevelStart ? 3 : 2;
+		}
+		else if (mApp->IsBungeeBlitzLevel())
+		{
+			// 蹦极闪电战：普通模式2倍，困难模式3倍（不应用额外的×2加成）
+			aZombiePoints *= mHardModeAtLevelStart ? 3 : 2;
+		}
+		else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL)
+		{
+			// 隐形食脑者关卡：普通和困难模式出怪倍率一样（都是2倍），困难模式的难度在植物隐身上
+			aZombiePoints *= 2;
+		}
+
+		// 困难模式额外加成（坚果保龄球、隐形食脑者、排山倒海、小僵尸模式、蹦极闪电战、传送门除外，它们有各自的困难模式设置）
+		if (mHardModeAtLevelStart && aWave >= 1 && !mApp->IsWallnutBowlingLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_COLUMN && !mApp->IsLittleTroubleLevel() && !mApp->IsBungeeBlitzLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT)
 		{
 			aZombiePoints *= 2;
 		}
@@ -796,6 +853,15 @@ void Board::PickZombieWaves()
 				{
 					PutZombieInWave(ZombieType::ZOMBIE_GARGANTUAR, aWave, &aZombiePicker);
 				}
+			}
+			// 困难模式第 4 面旗帜（第 39 波），固定出现 5 只伽刚特尔并补充所有僵尸
+			if (mHardModeAtLevelStart && aWave == 39)
+			{
+				for (int _i = 0; _i < 5; _i++)
+				{
+					PutZombieInWave(ZombieType::ZOMBIE_GARGANTUAR, aWave, &aZombiePicker);
+				}
+				PutInMissingZombies(aWave, &aZombiePicker);
 			}
 		}
 		
@@ -1296,6 +1362,7 @@ void Board::InitSurvivalStage()
 	mApp->mSoundSystem->GamePause(true);
 	FreezeEffectsForCutscene(true);
 	mLevelComplete = false;
+	EnableSpeedButton();
 	InitZombieWaves();
 	mApp->mGameScene = GameScenes::SCENE_LEVEL_INTRO;
 	mApp->ShowSeedChooserScreen();
@@ -1386,6 +1453,7 @@ void Board::InitLevel()
 	mEnableGraveStones = false;
 	mSodPosition = 0;
 	mPrevBoardResult = mApp->mBoardResult;
+	EnableSpeedButton();
 	
 	GameMode aGameMode = mApp->mGameMode;
 	if (aGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM && aGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN)
@@ -1668,7 +1736,8 @@ void Board::InitLawnMowers()
 	if (aGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED || aGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST ||
 		aGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || aGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM ||
 		aGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND || aGameMode == GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM ||
-		mApp->IsSquirrelLevel() || mApp->IsIZombieLevel() || (StageHasRoof() && !mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_ROOF_CLEANER]))
+		mApp->IsSquirrelLevel() || mApp->IsIZombieLevel() || (StageHasRoof() && !mApp->mPlayerInfo->mPurchases[StoreItem::STORE_ITEM_ROOF_CLEANER]) ||
+		mHardModeAtLevelStart)
 		return;
 
 	for (int aRow = 0; aRow < MAX_GRID_SIZE_Y; aRow++)
@@ -1733,6 +1802,7 @@ void Board::StartLevel()
 		mApp->IsFinalBossLevel())
 		return;
 
+	EnableSpeedButton();
 	mApp->mMusic->StartGameMusic();
 }
 
@@ -1797,6 +1867,7 @@ void Board::UpdateLevelEndSequence()
 			else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND)
 			{
 				ClearAdvice(AdviceType::ADVICE_NONE);
+				EnableSpeedButton();
 			}
 			else
 			{
@@ -1895,6 +1966,16 @@ void Board::FadeOutLevel()
 		mLevelComplete = true;
 	}
 
+	if (mSpeedButton2x)
+	{
+		mSpeedButton2x = false;
+		mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+		mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+	}
+	mApp->mUpdateMultiplier = 1.0;
+
 	bool aNeedSoundEffect = true;
 	if (mApp->IsScaryPotterLevel() && !IsFinalScaryPotterStage())
 	{
@@ -1909,11 +1990,18 @@ void Board::FadeOutLevel()
 		mApp->mMusic->StopAllMusic();
 		if (mApp->IsAdventureMode() && mLevel == 50)
 		{
-			mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
+		}
+		else if (mApp->TrophiesNeedForDiamondSunflower() == 1)
+		{
 		}
 		else if (mApp->TrophiesNeedForGoldSunflower() == 1)
 		{
-			mApp->PlayFoley(FoleyType::FOLEY_FINAL_FANFARE);
+		}
+		else if (mApp->IsFinalBossLevel())
+		{
+		}
+		else if (mHardModeAtLevelStart && !mApp->IsAdventureMode())
+		{
 		}
 		else
 		{
@@ -1936,6 +2024,10 @@ void Board::FadeOutLevel()
 			PuzzleSaveStreak();
 			ClearAdvice(AdviceType::ADVICE_NONE);
 			DisplayAdvice(aMessage, MessageStyle::MESSAGE_STYLE_BIG_MIDDLE, AdviceType::ADVICE_NONE);
+			if (mApp->IsEndlessScaryPotter(mApp->mGameMode))
+			{
+				DisableSpeedButton();
+			}
 		}
 		return;
 	}
@@ -1947,6 +2039,7 @@ void Board::FadeOutLevel()
 		PuzzleSaveStreak();
 		ClearAdvice(AdviceType::ADVICE_NONE);
 		DisplayAdvice(aMessage, MessageStyle::MESSAGE_STYLE_BIG_MIDDLE, AdviceType::ADVICE_NONE);
+		DisableSpeedButton();
 		return;
 	}
 
@@ -2143,6 +2236,12 @@ void Board::DoPlantingEffects(int theGridX, int theGridY, Plant* thePlant)
 		{
 			aYPos += 30;
 		}
+	}
+
+	if (thePlant && thePlant->mSeedType == SeedType::SEED_FLOWERPOT)
+	{
+		mApp->PlayFoley(FoleyType::FOLEY_CERAMIC);
+		return;
 	}
 	
 	if (mBackground == BackgroundType::BACKGROUND_GREENHOUSE)
@@ -3051,7 +3150,7 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 		}
 
 		// 坚果包扎术
-		if ((theSeedType == SeedType::SEED_WALLNUT || theSeedType == SeedType::SEED_TALLNUT) && aAidPurchased)
+		if ((theSeedType == SeedType::SEED_WALLNUT || theSeedType == SeedType::SEED_TALLNUT || theSeedType == SeedType::SEED_GARLIC) && aAidPurchased)
 		{
 			if (aNormalPlant->mPlantHealth < aNormalPlant->mPlantMaxHealth * 2 / 3 &&
 				aNormalPlant->mSeedType == theSeedType && aNormalPlant->mOnBungeeState != PlantOnBungeeState::GETTING_GRABBED_BY_BUNGEE)
@@ -3063,10 +3162,14 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 		return PlantingReason::PLANTING_NOT_HERE;
 	}
 
-	// 紫卡植物现在可以直接种植，原版升级限制已移除
+	// 简单种植作弊可跳过升级限制
+	if (!mApp->mEasyPlantingCheat && Plant::IsUpgrade(theSeedType))
+	{
+		return PlantingReason::PLANTING_NEEDS_UPGRADE;
+	}
 	if (theSeedType == SeedType::SEED_COBCANNON && !IsValidCobCannonSpot(theGridX, theGridY))
 	{
-		return PlantingReason::PLANTING_OK;
+		return PlantingReason::PLANTING_NEEDS_UPGRADE;
 	}
 	else if (theSeedType == SeedType::SEED_CATTAIL && aGridSquare != GridSquareType::GRIDSQUARE_POOL)
 	{
@@ -3156,6 +3259,11 @@ void Board::UpdateCursor()
 		break;
 	}
 
+	if (mSpeedButton && mSpeedButton->IsMouseOver() && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+	{
+		aShowFinger = true;
+	}
+
 	if (mChallenge->mBeghouledMouseCapture || aShowDrag)
 	{
 		mApp->SetCursor(Sexy::CURSOR_DRAGGING);
@@ -3179,6 +3287,9 @@ void Board::MouseMove(int x, int y)
 {
 	Widget::MouseMove(x, y);
 	mChallenge->MouseMove(x, y);
+
+	if (mSpeedButton)
+		mSpeedButton->mIsOver = Rect(mSpeedButton->mX, mSpeedButton->mY, mSpeedButton->mWidth, mSpeedButton->mHeight).Contains(x, y);
 }
 
 //0x40E760
@@ -3186,6 +3297,34 @@ void Board::MouseDrag(int x, int y)
 {
 	Widget::MouseDrag(x, y);
 	mChallenge->MouseMove(x, y);
+
+	if (mApp->mGameScene == GameScenes::SCENE_PLAYING && !mPaused && !mTimeStopCounter)
+	{
+		if (!mLongPressCollecting)
+		{
+			mMouseDownTicks++;
+			if (mMouseDownTicks >= 20)
+			{
+				mLongPressCollecting = true;
+			}
+		}
+		else
+		{
+			HitResult aHitResult;
+			Coin* aCoin = nullptr;
+			while (mCoins.IterateNext(aCoin))
+			{
+				if (aCoin->MouseHitTest(x, y, &aHitResult))
+				{
+					if (aCoin->IsSun() || aCoin->IsMoney())
+					{
+						aCoin->PlayCollectSound();
+						aCoin->Collect();
+					}
+				}
+			}
+		}
+	}
 }
 
 //0x40E780
@@ -3353,7 +3492,7 @@ void Board::UpdateMousePosition()
 			aPlant->mHighlighted = true;
 		}
 	}
-	else if (aCursorSeedType == SeedType::SEED_WALLNUT || aCursorSeedType == SeedType::SEED_TALLNUT)
+	else if (aCursorSeedType == SeedType::SEED_WALLNUT || aCursorSeedType == SeedType::SEED_TALLNUT || aCursorSeedType == SeedType::SEED_GARLIC)
 	{
 		int aGridX = PlantingPixelToGridX(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY, aCursorSeedType);
 		int aGridY = PlantingPixelToGridY(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY, aCursorSeedType);
@@ -4001,7 +4140,7 @@ void Board::MouseDownWithPlant(int x, int y, int theClickCount)
 		}
 		aNormalPlant->Die();
 	}
-	if ((aPlantingSeedType == SeedType::SEED_WALLNUT || aPlantingSeedType == SeedType::SEED_TALLNUT) && aNormalPlant)
+	if ((aPlantingSeedType == SeedType::SEED_WALLNUT || aPlantingSeedType == SeedType::SEED_TALLNUT || aPlantingSeedType == SeedType::SEED_GARLIC) && aNormalPlant)
 	{
 		if (aNormalPlant->mSeedType == aPlantingSeedType)
 		{
@@ -4584,6 +4723,10 @@ void Board::MouseDown(int x, int y, int theClickCount)
 {
 	Widget::MouseDown(x, y, theClickCount);
 	mIgnoreMouseUp = !CanInteractWithBoardButtons();
+	mLongPressCollecting = false;
+	mMouseDownTicks = 0;
+	if (mSpeedButton)
+		mSpeedButton->mIsOver = Rect(mSpeedButton->mX, mSpeedButton->mY, mSpeedButton->mWidth, mSpeedButton->mHeight).Contains(x, y);
 	if (mTimeStopCounter > 0)
 		return;
 
@@ -4820,6 +4963,10 @@ void Board::MouseUp(int x, int y, int theClickCount)
 			else
 			{
 				mApp->mBoardResult = BoardResult::BOARDRESULT_QUIT;
+				if (mSpeedButton2x)
+				{
+					mSpeedButton2x = false;
+				}
 				mApp->DoBackToMain();
 			}
 		}
@@ -4848,7 +4995,31 @@ void Board::MouseUp(int x, int y, int theClickCount)
 				{
 					mApp->mDRM->BuyGame();
 				}
+				if (mSpeedButton2x)
+				{
+					mSpeedButton2x = false;
+				}
 				mApp->DoBackToMain();
+			}
+		}
+		else if (mSpeedButton && mSpeedButton->IsMouseOver() && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			mSpeedButton2x = !mSpeedButton2x;
+			if (mSpeedButton2x)
+			{
+				mApp->mUpdateMultiplier = 2.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF2;
+			}
+			else
+			{
+				mApp->mUpdateMultiplier = 1.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
 			}
 		}
 	}
@@ -5252,6 +5423,17 @@ void Board::SurvivalSaveScore()
 		return;
 
 	int aFlagsCompleted = GetSurvivalFlagsCompleted();
+	// 困难模式下生存无尽记录单独写入困难模式记录，普通模式写入普通记录
+	if (mHardModeAtLevelStart)
+	{
+		int& aFlagsRecordHard = mApp->mPlayerInfo->mChallengeRecordsHard[mApp->GetCurrentChallengeIndex()];
+		if (aFlagsCompleted > aFlagsRecordHard)
+		{
+			aFlagsRecordHard = aFlagsCompleted;
+			mApp->WriteCurrentUserConfig();
+		}
+	}
+
 	int& aFlagsRecord = mApp->mPlayerInfo->mChallengeRecords[mApp->GetCurrentChallengeIndex()];
 	if (aFlagsCompleted > aFlagsRecord)
 	{
@@ -5283,6 +5465,8 @@ void Board::ZombiesWon(Zombie* theZombie)
 
 	ClearAdvice(AdviceType::ADVICE_NONE);
 	mApp->mBoardResult = BoardResult::BOARDRESULT_LOST;
+
+	DisableSpeedButton();
 
 	Zombie* aZombie = nullptr;
 	while (IterateZombies(aZombie))
@@ -5984,8 +6168,19 @@ void Board::Update()
 		mStoreButton->mDisabled = aDisabled;
 		mStoreButton->Update();
 	}
+	if (mSpeedButton)
+	{
+		bool aShowSpeedButton = mApp->mGameScene == GameScenes::SCENE_PLAYING && 
+			mMainCounter > 0 && 
+			mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN && 
+			mApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM;
+		mSpeedButton->mBtnNoDraw = !aShowSpeedButton;
+		mSpeedButton->mDisabled = aDisabled;
+		mSpeedButton->Update();
+	}
 
 	mApp->mEffectSystem->Update();
+	AdjustParticlesForRoof();
 	mAdvice->Update();
 	UpdateTutorial();
 
@@ -6789,19 +6984,22 @@ void Board::DrawProgressMeter(Graphics* g)
 	if (!HasProgressMeter())
 		return;
 
-	if (!mChallenge)
-		return;
-
 	// ====================================================================================================
 	// ▲ 绘制进度条进度部分的贴图
 	// ====================================================================================================
+	// FlagMeter.png 精灵图集结构：cel 0 = 外框背景, cel 1 = 普通绿色填充, cel 2 = 困难红色填充
 	g->DrawImageCel(Sexy::IMAGE_FLAGMETER, 600, 575, 0);
 	int aCelWidth = Sexy::IMAGE_FLAGMETER->GetCelWidth();
 	int aCelHeight = Sexy::IMAGE_FLAGMETER->GetCelHeight();
 	int aClipWidth = TodAnimateCurve(0, PROGRESS_METER_COUNTER, mProgressMeterWidth, 0, 143, TodCurves::CURVE_LINEAR);
-	Rect aSrcRect(aCelWidth - aClipWidth - 7, aCelHeight, aClipWidth, aCelHeight);
+	// 困难模式从 cel 2（第3行，红色）取填充纹理，普通模式从 cel 1（第2行，绿色）
+	int aFillRow = mHardModeAtLevelStart ? 2 : 1;
+	Rect aSrcRect(aCelWidth - aClipWidth - 7, aCelHeight * aFillRow, aClipWidth, aCelHeight);
 	Rect aDstRect(aCelWidth - aClipWidth + 593, 575, aClipWidth, aCelHeight);
 	g->DrawImage(Sexy::IMAGE_FLAGMETER, aDstRect, aSrcRect);
+	
+	// 困难模式使用独立部件纹理 FlagMeterPartsHardmode.png（僵尸头、旗帜样式不同）
+	Sexy::Image* aPartsImage = mHardModeAtLevelStart ? Sexy::IMAGE_FLAGMETERPARTS_HARD : Sexy::IMAGE_FLAGMETERPARTS;
 	
 	// ====================================================================================================
 	// ▲ 根据不同关卡，绘制进度条上的文字或旗帜
@@ -6810,29 +7008,34 @@ void Board::DrawProgressMeter(Graphics* g)
 	Color aColor(224, 187, 98);
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_BEGHOULED_TWIST)
 	{
-		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), mChallenge->mChallengeScore, 75, TodStringTranslate(_S("[MATCHES]")).c_str());
+		int aTarget = mHardModeAtLevelStart ? 100 : 75;  // 困难模式需要100对消除，普通模式75对
+		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), mChallenge->mChallengeScore, aTarget, TodStringTranslate(_S("[MATCHES]")).c_str());
 		TodDrawString(g, aMatchStr, aPosX, 589, Sexy::FONT_DWARVENTODCRAFT12, aColor, DrawStringJustification::DS_ALIGN_CENTER);
 	}
 	else if (mApp->IsSquirrelLevel())
 	{
-		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), mChallenge->mChallengeScore, 7, TodStringTranslate(_S("[SQUIRRELS]")).c_str());
+		int aTarget = mHardModeAtLevelStart ? 10 : 7;  // 困难模式需要打10只松鼠，普通模式7只
+		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), mChallenge->mChallengeScore, aTarget, TodStringTranslate(_S("[SQUIRRELS]")).c_str());
 		TodDrawString(g, aMatchStr, aPosX, 589, Sexy::FONT_DWARVENTODCRAFT12, aColor, DrawStringJustification::DS_ALIGN_CENTER);
 	}
 	else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_SLOT_MACHINE)
 	{
-		int aSunMoney = ClampInt(mSunMoney, 0, 2000);
-		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), aSunMoney, 2000, TodStringTranslate(_S("[SUN]")).c_str());
+		int aTarget = mHardModeAtLevelStart ? 3000 : 2000;  // 困难模式需要3000阳光，普通模式2000
+		int aSunMoney = ClampInt(mSunMoney, 0, aTarget);
+		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), aSunMoney, aTarget, TodStringTranslate(_S("[SUN]")).c_str());
 		TodDrawString(g, aMatchStr, aPosX, 589, Sexy::FONT_DWARVENTODCRAFT12, aColor, DrawStringJustification::DS_ALIGN_CENTER);
 	}
 	else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM)
 	{
-		int aSunMoney = ClampInt(mSunMoney, 0, 1000);
-		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), aSunMoney, 1000, TodStringTranslate(_S("[SUN]")).c_str());
+		int aTarget = mHardModeAtLevelStart ? 1500 : 1000;  // 困难模式需要1500阳光，普通模式1000
+		int aSunMoney = ClampInt(mSunMoney, 0, aTarget);
+		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), aSunMoney, aTarget, TodStringTranslate(_S("[SUN]")).c_str());
 		TodDrawString(g, aMatchStr, aPosX, 589, Sexy::FONT_DWARVENTODCRAFT12, aColor, DrawStringJustification::DS_ALIGN_CENTER);
 	}
 	else if (mApp->IsIZombieLevel())
 	{
-		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), mChallenge->mChallengeScore, 5, TodStringTranslate(_S("[BRAINS]")).c_str());
+		int aTarget = 5;
+		SexyString aMatchStr = StrFormat(_S("%d / %d %s"), mChallenge->mChallengeScore, aTarget, TodStringTranslate(_S("[BRAINS]")).c_str());
 		TodDrawString(g, aMatchStr, aPosX, 589, Sexy::FONT_DWARVENTODCRAFT12, aColor, DrawStringJustification::DS_ALIGN_CENTER);
 	}
 	else if (ProgressMeterHasFlags())
@@ -6856,9 +7059,9 @@ void Board::DrawProgressMeter(Graphics* g)
 			// 计算旗帜的横坐标
 			int aPosX = TodAnimateCurve(0, mNumWaves, aTotalWavesAtFlag, aFlagsPosEnd, 606, TodCurves::CURVE_LINEAR);
 			// 绘制旗杆
-			g->DrawImageCel(Sexy::IMAGE_FLAGMETERPARTS, aPosX, 571, 1, 0);
+			g->DrawImageCel(aPartsImage, aPosX, 571, 1, 0);
 			// 绘制旗帜
-			g->DrawImageCel(Sexy::IMAGE_FLAGMETERPARTS, aPosX, 572 - aHeight, 2, 0);
+			g->DrawImageCel(aPartsImage, aPosX, 572 - aHeight, 2, 0);
 		}
 	}
 
@@ -6876,9 +7079,9 @@ void Board::DrawProgressMeter(Graphics* g)
 		mApp->IsIZombieLevel() || 
 		mApp->IsFinalBossLevel())
 		return;
-	// 绘制僵尸头
+	// 绘制僵尸头（困难模式使用独立纹理）
 	int aHeadProgress = TodAnimateCurve(0, 150, mProgressMeterWidth, 0, 135, CURVE_LINEAR);
-	g->DrawImageCel(Sexy::IMAGE_FLAGMETERPARTS, aCelWidth - aHeadProgress + 580, 572, 0, 0);
+	g->DrawImageCel(aPartsImage, aCelWidth - aHeadProgress + 580, 572, 0, 0);
 }
 
 //0x417C80
@@ -6964,7 +7167,13 @@ void Board::DrawLevel(Graphics* g)
 	{
 		aPosY += TodAnimateCurve(50, 0, mChallenge->mChallengeStateCounter, 0, 50, TodCurves::CURVE_EASE_IN_OUT);
 	}
-	TodDrawString(g, aLevelStr, aPosX, aPosY, Sexy::FONT_HOUSEOFTERROR16, Color(224, 187, 98), DrawStringJustification::DS_ALIGN_RIGHT);
+	bool aShowHardModeRed = mHardModeAtLevelStart 
+		&& mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN 
+		&& mApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM
+		&& mApp->mGameMode != GameMode::GAMEMODE_SCARY_POTTER_ENDLESS
+		&& mApp->mGameMode != GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_ENDLESS;
+	Color aLevelColor = aShowHardModeRed ? Color(255, 0, 0) : Color(224, 187, 98);
+	TodDrawString(g, aLevelStr, aPosX, aPosY, Sexy::FONT_HOUSEOFTERROR16, aLevelColor, DrawStringJustification::DS_ALIGN_RIGHT);
 }
 
 //0x4182D0
@@ -7464,6 +7673,11 @@ void Board::DrawTopRightUI(Graphics* g)
 		mStoreButton->Draw(g);
 		g->SetColorizeImages(false);
 	}
+
+	if (mSpeedButton && !mSpeedButton->mBtnNoDraw)
+	{
+		mSpeedButton->Draw(g);
+	}
 }
 
 //0x41A0A0
@@ -7794,6 +8008,42 @@ void Board::Draw(Graphics* g)
 	DrawGameObjects(g);
 }
 
+void Board::DisableSpeedButton()
+{
+	mSpeedButtonDisabled = true;
+	if (mSpeedButton)
+	{
+		mSpeedButton->mDisabled = true;
+	}
+	if (mSpeedButton2x)
+	{
+		mSpeedButton2x = false;
+		mApp->mUpdateMultiplier = 1.0;
+		if (mSpeedButton)
+		{
+			mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+			mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+			mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+		}
+		mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+	}
+}
+
+void Board::EnableSpeedButton()
+{
+	mSpeedButtonDisabled = false;
+	mSpeedButton2x = false;
+	mApp->mUpdateMultiplier = 1.0;
+	if (mSpeedButton)
+	{
+		mSpeedButton->mDisabled = false;
+		mSpeedButton->mBtnNoDraw = false;
+		mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+		mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+	}
+}
+
 //0x41AE60
 void Board::SetMustacheMode(bool theEnableMustache)
 {
@@ -7955,6 +8205,11 @@ void Board::DoTypingCheck(KeyCode theKey)
 		SetSukhbirMode(!mSukhbirMode);
 		return;
 	}
+	if (mApp->mLevelCheck->Check(theKey))
+	{
+		mApp->UnlockAllForCheat();
+		return;
+	}
 }
 
 //0x41B820
@@ -7993,6 +8248,29 @@ void Board::KeyDown(KeyCode theKey)
 		else if (CanInteractWithBoardButtons() && mApp->mGameScene != GameScenes::SCENE_ZOMBIES_WON)
 		{
 			mApp->DoNewOptions(false);
+		}
+	}
+	else if (theKey == 0x43)
+	{
+		if (mSpeedButton && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			mSpeedButton2x = !mSpeedButton2x;
+			if (mSpeedButton2x)
+			{
+				mApp->mUpdateMultiplier = 2.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF2;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF2;
+			}
+			else
+			{
+				mApp->mUpdateMultiplier = 1.0;
+				mApp->PlaySample(Sexy::SOUND_WAKEUP_REVERSE);
+				mSpeedButton->mButtonImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mOverImage = Sexy::IMAGE_FF1;
+				mSpeedButton->mDownImage = Sexy::IMAGE_FF1;
+			}
 		}
 	}
 }
@@ -8599,6 +8877,10 @@ void Board::KeyChar(SexyChar theChar)
 	}
 	if (theChar == _S('c'))
 	{
+		if (mSpeedButton && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			return;
+		}
 		AddZombie(ZombieType::ZOMBIE_TRAFFIC_CONE, Zombie::ZOMBIE_WAVE_DEBUG);
 		return;
 	}
@@ -8666,6 +8948,10 @@ void Board::KeyChar(SexyChar theChar)
 	}
 	if (theChar == _S('C'))
 	{
+		if (mSpeedButton && !mSpeedButton->mBtnNoDraw && !mSpeedButtonDisabled && !mLevelComplete)
+		{
+			return;
+		}
 		AddZombie(ZombieType::ZOMBIE_CATAPULT, Zombie::ZOMBIE_WAVE_DEBUG);
 		return;
 	}
@@ -9494,6 +9780,43 @@ bool Board::IterateParticles(TodParticleSystem*& theParticle)
 	return false;
 }
 
+//0x41CB30 (new) 屋顶斜坡粒子Y轴动态适配
+void Board::AdjustParticlesForRoof()
+{
+	if (!StageHasRoof())
+		return;
+
+	TodParticleSystem* aParticleSystem = nullptr;
+	while (IterateParticles(aParticleSystem))
+	{
+		if (aParticleSystem->mEffectType != ParticleEffect::PARTICLE_FUMECLOUD)
+			continue;
+
+		TodParticleHolder* aHolder = aParticleSystem->mParticleHolder;
+		for (TodListNode<ParticleEmitterID>* aNode = aParticleSystem->mEmitterList.mHead;
+			 aNode != nullptr; aNode = aNode->mNext)
+		{
+			TodParticleEmitter* aEmitter = aHolder->mEmitters.DataArrayGet((unsigned int)aNode->mValue);
+			if (aEmitter->mDead)
+				continue;
+
+			float aBaseSlopeY = GetPosYBasedOnRow(aEmitter->mSystemCenter.x, 0);
+
+			for (TodListNode<ParticleID>* aParticleNode = aEmitter->mParticleList.mHead;
+				 aParticleNode != nullptr; aParticleNode = aParticleNode->mNext)
+			{
+				TodParticle* aParticle = aHolder->mParticles.DataArrayGet((unsigned int)aParticleNode->mValue);
+
+				float aTargetSlopeY = GetPosYBasedOnRow(aParticle->mPosition.x, 0);
+				float aDesiredOffset = aTargetSlopeY - aBaseSlopeY;
+				float aPrevOffset = aParticle->mRoofSlopeY;
+				aParticle->mPosition.y += aDesiredOffset - aPrevOffset;
+				aParticle->mRoofSlopeY = aDesiredOffset;
+			}
+		}
+	}
+}
+
 bool Board::IterateReanimations(Reanimation*& theReanimation)
 {
 	while (mApp->mEffectSystem->mReanimationHolder->mReanimations.IterateNext(theReanimation))
@@ -9943,6 +10266,11 @@ int Board::GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType)
 	if (PlantUsesAcceleratedPricing(theSeedType))
 	{
 		aCost += CountPlantByType(theSeedType) * 50;
+	}
+	// 困难模式下僵尸水族箱奖杯成本（1000 → 1500）
+	if (mHardModeAtLevelStart && theSeedType == SeedType::SEED_ZOMBIQUARIUM_TROPHY)
+	{
+		aCost = 1500;
 	}
 	return aCost;
 }

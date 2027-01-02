@@ -92,6 +92,7 @@ LawnApp::LawnApp()
 	mDanceCheck = nullptr;
 	mDaisyCheck = nullptr;
 	mSukhbirCheck = nullptr;
+	mLevelCheck = nullptr;
 	mMustacheMode = false;
 	mSuperMowerMode = false;
 	mFutureMode = false;
@@ -122,6 +123,9 @@ LawnApp::LawnApp()
 	mTitle = StringToSexyStringFast(aTitleName);
 	mCustomCursorsEnabled = false;
 	mPlayerInfo = nullptr;
+	mHardModeAtSessionStart = false;
+	mHardModeAtSessionStartInitialized = false;
+	mHardModeAtLevelStart = false;
 	mLastLevelStats = new LevelStats();
 	mFirstTimeGameSelector = true;
 	mGameMode = GameMode::GAMEMODE_ADVENTURE;
@@ -211,6 +215,10 @@ LawnApp::~LawnApp()
 	if (mSukhbirCheck)
 	{
 		delete mSukhbirCheck;
+	}
+	if (mLevelCheck)
+	{
+		delete mLevelCheck;
 	}
 
 	if (mGameSelector)
@@ -334,6 +342,7 @@ void LawnApp::KillBoard()
 		mBoard = nullptr;
 	}
 
+	mUpdateMultiplier = 1.0;
 	SetCursor(CURSOR_POINTER);
 }
 
@@ -387,6 +396,11 @@ void LawnApp::WriteToRegistry()
 void LawnApp::ReadFromRegistry()
 {
 	SexyApp::ReadFromRegistry();
+	if (!mHardModeAtSessionStartInitialized)
+	{
+		mHardModeAtSessionStart = mHardMode;
+		mHardModeAtSessionStartInitialized = true;
+	}
 }
 
 //0x44F540
@@ -406,6 +420,10 @@ void LawnApp::PreNewGame(GameMode theGameMode, bool theLookForSavedGame)
 	//	ShowGameSelector();
 	//	return;
 	//}
+
+	// 每次开始新游戏都更新 mHardModeAtSessionStart！
+	mHardModeAtSessionStart = mHardMode;
+	mHardModeAtSessionStartInitialized = true;
 
 	mGameMode = theGameMode;
 	if (theLookForSavedGame && TryLoadGame())
@@ -804,6 +822,7 @@ void LawnApp::FinishUserDialog(bool isYes)
 			if (aProfile)
 			{
 				mPlayerInfo = aProfile;
+				mHardMode = (mPlayerInfo->mLastHardMode != 0);
 				mWidgetManager->MarkAllDirty();
 
 				if (mGameSelector)
@@ -888,6 +907,7 @@ void LawnApp::FinishCreateUserDialog(bool isYes)
 		{
 			mProfileMgr->Save();
 			mPlayerInfo = aProfile;
+			mHardMode = (mPlayerInfo->mLastHardMode != 0);
 
 			KillDialog(Dialogs::DIALOG_USERDIALOG);
 			KillDialog(Dialogs::DIALOG_CREATEUSER);
@@ -1037,6 +1057,9 @@ void LawnApp::FinishRestartConfirmDialog()
 	KillDialog(Dialogs::DIALOG_RESTARTCONFIRM);
 	KillBoard();
 
+	mHardModeAtSessionStart = mHardMode;
+	mHardModeAtSessionStartInitialized = true;
+
 	PreNewGame(mGameMode, false);
 }
 
@@ -1065,6 +1088,100 @@ void LawnApp::FinishCheatDialog(bool isYes)
 		mBoardResult = BoardResult::BOARDRESULT_CHEAT;
 		PreNewGame(mGameMode, false);
 	}
+}
+
+void LawnApp::UnlockAllForCheat()
+{
+	// 调试作弊指令：仅在调试器附加或调试版本下可用
+#ifndef _DEBUG
+	if (!IsDebuggerPresent())
+		return;
+#endif
+
+	PlayerInfo* aPlayer = mPlayerInfo;
+	if (aPlayer == nullptr)
+		return;
+
+	// 冒险模式停留在通关两次后的 1-1 关卡
+	aPlayer->mLevel = 1;
+	aPlayer->mFinishedAdventure = 2;
+
+	// 钱包设置为 5000
+	aPlayer->mCoins = 5000;
+
+	// 解锁全部模式
+	aPlayer->mHasUnlockedMinigames = 1;
+	aPlayer->mHasUnlockedPuzzleMode = 1;
+	aPlayer->mHasUnlockedSurvivalMode = 1;
+	aPlayer->mHasNewMiniGame = 0;
+	aPlayer->mHasNewScaryPotter = 0;
+	aPlayer->mHasNewIZombie = 0;
+	aPlayer->mHasNewSurvival = 0;
+	aPlayer->mHasSeenUpsell = 1;
+	aPlayer->mHasWokenStinky = 1;
+	aPlayer->mHasSeenStinky = 1;
+
+	// 解锁全部小游戏、解谜、生存关卡（无尽关卡保持原有清零规则）
+	for (int i = 0; i < NUM_CHALLENGE_MODES; i++)
+	{
+		GameMode aMode = (GameMode)(i + (int)GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1);
+		if (IsSurvivalEndless(aMode) || IsEndlessScaryPotter(aMode) || IsEndlessIZombie(aMode))
+			continue;
+
+		if (IsSurvivalNormal(aMode))
+			aPlayer->mChallengeRecords[i] = SURVIVAL_NORMAL_FLAGS;
+		else if (IsSurvivalHard(aMode))
+			aPlayer->mChallengeRecords[i] = SURVIVAL_HARD_FLAGS;
+		else
+			aPlayer->mChallengeRecords[i] = 1;
+	}
+
+	for (int i = 0; i < NUM_CHALLENGE_MODES; i++)
+	{
+		GameMode aMode = (GameMode)(i + (int)GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1);
+		if (IsSurvivalEndless(aMode) || IsEndlessScaryPotter(aMode) || IsEndlessIZombie(aMode))
+			continue;
+
+		if (IsSurvivalNormal(aMode))
+			aPlayer->mChallengeRecordsHard[i] = SURVIVAL_NORMAL_FLAGS;
+		else if (IsSurvivalHard(aMode))
+			aPlayer->mChallengeRecordsHard[i] = SURVIVAL_HARD_FLAGS;
+		else
+			aPlayer->mChallengeRecordsHard[i] = 1;
+	}
+
+	// 卡槽升级到 10 格（初始 6 格 + 4 次升级）
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PACKET_UPGRADE] = 4;
+
+	// 解锁蘑菇园、水族馆、智慧树
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_MUSHROOM_GARDEN] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_AQUARIUM_GARDEN] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_TREE_OF_WISDOM] = 1;
+	aPlayer->mChallengeRecords[(int)GameMode::GAMEMODE_TREE_OF_WISDOM - (int)GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1] = 1;
+
+	// 解锁全部升级植物
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_GATLINGPEA] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_TWINSUNFLOWER] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_GLOOMSHROOM] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_CATTAIL] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_WINTERMELON] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_GOLD_MAGNET] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_SPIKEROCK] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_COBCANNON] = 1;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_PLANT_IMITATER] = 1;
+
+	// 解锁商店道具（足量）
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_FERTILIZER] = PURCHASE_COUNT_OFFSET + 5;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_BUG_SPRAY] = PURCHASE_COUNT_OFFSET + 5;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_CHOCOLATE] = PURCHASE_COUNT_OFFSET + 5;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_TREE_FOOD] = PURCHASE_COUNT_OFFSET + 5;
+	aPlayer->mPurchases[(int)StoreItem::STORE_ITEM_STINKY_THE_SNAIL] = _time32(nullptr);
+
+	// 同步困难模式总开关：一键解锁时默认开启困难模式，并让页面开关状态立即同步
+	aPlayer->mLastHardMode = 1;
+	mHardMode = true;
+
+	WriteCurrentUserConfig();
 }
 
 void LawnApp::FinishTimesUpDialog()
@@ -1308,6 +1425,7 @@ void LawnApp::Init()
 	mDanceCheck = new TypingCheck("dance");
 	mDaisyCheck = new TypingCheck("daisies");
 	mSukhbirCheck = new TypingCheck("sukhbir");
+	mLevelCheck = new TypingCheck("level");
 
 #ifdef _DEBUG
 	aDuration = mTimer.GetDuration();
@@ -1389,6 +1507,14 @@ bool LawnApp::UpdatePlayerProfileForFinishingLevel()
 		{
 			mPlayerInfo->mNeedsMagicTacoReward = 1;
 		}
+
+		if (mBoard->mHardModeAtLevelStart)
+		{
+			if (mBoard->mLevel == FINAL_LEVEL)
+			{
+				mPlayerInfo->mFinishedAdventureHard++;
+			}
+		}
 	}
 	else if (IsSurvivalMode())
 	{
@@ -1409,8 +1535,17 @@ bool LawnApp::UpdatePlayerProfileForFinishingLevel()
 	}
 	else if (IsPuzzleMode())
 	{
-		aUnlockedNewChallenge = !HasBeatenChallenge(mGameMode);
-		mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
+		if (mBoard->mHardModeAtLevelStart)
+		{
+			aUnlockedNewChallenge = !HasBeatenChallengeHard(mGameMode);
+			mPlayerInfo->mChallengeRecordsHard[GetCurrentChallengeIndex()]++;
+			mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
+		}
+		else
+		{
+			aUnlockedNewChallenge = !HasBeatenChallenge(mGameMode);
+			mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
+		}
 
 		if (!HasFinishedAdventure() && (mGameMode == GameMode::GAMEMODE_SCARY_POTTER_ENDLESS || mGameMode == GameMode::GAMEMODE_PUZZLE_I_ZOMBIE_3))
 		{
@@ -1431,8 +1566,17 @@ bool LawnApp::UpdatePlayerProfileForFinishingLevel()
 	}
 	else
 	{
-		aUnlockedNewChallenge = !HasBeatenChallenge(mGameMode);
-		mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
+		if (mBoard->mHardModeAtLevelStart)
+		{
+			aUnlockedNewChallenge = !HasBeatenChallengeHard(mGameMode);
+			mPlayerInfo->mChallengeRecordsHard[GetCurrentChallengeIndex()]++;
+			mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
+		}
+		else
+		{
+			aUnlockedNewChallenge = !HasBeatenChallenge(mGameMode);
+			mPlayerInfo->mChallengeRecords[GetCurrentChallengeIndex()]++;
+		}
 
 		if (aUnlockedNewChallenge && HasFinishedAdventure())
 		{
@@ -1473,6 +1617,7 @@ void LawnApp::CheckForGameEnd()
 		return;
 
 	bool aUnlockedNewChallenge = UpdatePlayerProfileForFinishingLevel();
+	mHardModeAtLevelStart = mBoard->mHardModeAtLevelStart;
 
 	auto HasUnshownAchievements = [](LawnApp* theApp) -> bool {
 		if (theApp->mPlayerInfo == nullptr)
@@ -2647,6 +2792,29 @@ bool LawnApp::HasBeatenChallenge(GameMode theGameMode)
 	return mPlayerInfo->mChallengeRecords[aChallengeIndex] > 0;
 }
 
+// 困难模式：检查是否已赢得某个挑战
+bool LawnApp::HasBeatenChallengeHard(GameMode theGameMode)
+{
+	if (mPlayerInfo == nullptr)
+		return false;
+
+	int aChallengeIndex = theGameMode - GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1;
+	TOD_ASSERT(aChallengeIndex >= 0 && aChallengeIndex < NUM_CHALLENGE_MODES);
+	if (IsSurvivalNormal(theGameMode))
+	{
+		return mPlayerInfo->mChallengeRecordsHard[aChallengeIndex] >= SURVIVAL_NORMAL_FLAGS;
+	}
+	if (IsSurvivalHard(theGameMode))
+	{
+		return mPlayerInfo->mChallengeRecordsHard[aChallengeIndex] >= SURVIVAL_HARD_FLAGS;
+	}
+	if (IsSurvivalEndless(theGameMode) || IsEndlessScaryPotter(theGameMode) || IsEndlessIZombie(theGameMode))
+	{
+		return false;
+	}
+	return mPlayerInfo->mChallengeRecordsHard[aChallengeIndex] > 0;
+}
+
 //0x454170
 bool LawnApp::HasFinishedAdventure()
 {
@@ -3388,16 +3556,48 @@ int LawnApp::GetNumTrophies(ChallengePage thePage)
 	return aNumTrophies;
 }
 
+// 困难模式奖杯计数
+int LawnApp::GetNumTrophiesHard(ChallengePage thePage)
+{
+	int aNumTrophies = 0;
+
+	for (int i = 0; i < NUM_CHALLENGE_MODES; i++)
+	{
+		const ChallengeDefinition& aDef = GetChallengeDefinition(i);
+		if (aDef.mPage == thePage && HasBeatenChallengeHard(aDef.mChallengeMode))
+		{
+			aNumTrophies++;
+		}
+	}
+
+	return aNumTrophies;
+}
+
 //0x455C20
 int LawnApp::TrophiesNeedForGoldSunflower()
 {
 	return 48 - GetNumTrophies(CHALLENGE_PAGE_SURVIVAL) - GetNumTrophies(CHALLENGE_PAGE_CHALLENGE) - GetNumTrophies(CHALLENGE_PAGE_PUZZLE);
 }
 
+int LawnApp::TrophiesNeedForDiamondSunflower()
+{
+	return 48 - GetNumTrophiesHard(CHALLENGE_PAGE_SURVIVAL) - GetNumTrophiesHard(CHALLENGE_PAGE_CHALLENGE) - GetNumTrophiesHard(CHALLENGE_PAGE_PUZZLE);
+}
+
 //0x455C50
 bool LawnApp::EarnedGoldTrophy()
 {
 	return HasFinishedAdventure() && TrophiesNeedForGoldSunflower() <= 0;
+}
+
+// 困难模式钻石向日葵奖杯：48个困难模式挑战奖杯(20小游戏+18解密+10生存)全部获得即升级
+bool LawnApp::EarnedDiamondTrophy()
+{
+	if (!mPlayerInfo)
+		return false;
+
+	int aHardTrophies = GetNumTrophiesHard(CHALLENGE_PAGE_SURVIVAL) + GetNumTrophiesHard(CHALLENGE_PAGE_CHALLENGE) + GetNumTrophiesHard(CHALLENGE_PAGE_PUZZLE);
+	return aHardTrophies >= 48;
 }
 
 void LawnApp::FinishZenGardenToturial()

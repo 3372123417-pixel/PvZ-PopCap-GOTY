@@ -297,6 +297,18 @@ void Projectile::CheckForCollision()
 			mApp->AddTodParticle(mPosX - 3.0f, mPosY + 17.0f, mRenderOrder + 1, ParticleEffect::PARTICLE_PEA_SPLAT);
 			Die();
 		}
+		else
+		{
+			int aOldDamageRangeFlags = mDamageRangeFlags;
+			mDamageRangeFlags = (1 << (int)DamageRangeFlags::DAMAGES_ONLY_MINDCONTROLLED) | (1 << (int)DamageRangeFlags::DAMAGES_GROUND);
+			Zombie* aZombie = FindCollisionTarget();
+			mDamageRangeFlags = aOldDamageRangeFlags;
+
+			if (aZombie)
+			{
+				DoImpact(aZombie);
+			}
+		}
 		return;
 	}
 
@@ -847,7 +859,7 @@ void Projectile::DoImpact(Zombie* theZombie)
 		mApp->PlaySample(SOUND_DOOMSHROOM);
 		mBoard->ShakeBoard(3, -4);
 	}
-	else if (mProjectileType == ProjectileType::PROJECTILE_PEA)
+	else if (mProjectileType == ProjectileType::PROJECTILE_PEA || mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
 	{
 		aSplatPosX -= 15.0f;
 		aEffect = ParticleEffect::PARTICLE_PEA_SPLAT;

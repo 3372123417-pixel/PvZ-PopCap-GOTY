@@ -689,7 +689,9 @@ void GameSelector::DrawOverlay(Graphics* g)
 	aSelectorReanim2->GetCurrentTransform(aLeftIdx, &aTransformLeft);
 	if (mHasTrophy)
 	{
-		if (mApp->EarnedGoldTrophy())
+		if (mApp->EarnedDiamondTrophy())
+			TodDrawImageCelF(g, Sexy::IMAGE_DIAMOND_SUNFLOWER_TROPHY, aTransformLeft.mTransX + 12.0f, aTransformLeft.mTransY + 345.0f, 0, 0);
+		else if (mApp->EarnedGoldTrophy())
 			TodDrawImageCelF(g, Sexy::IMAGE_SUNFLOWER_TROPHY, aTransformLeft.mTransX + 12.0f, aTransformLeft.mTransY + 345.0f, 1, 0);
 		else
 			TodDrawImageCelF(g, Sexy::IMAGE_SUNFLOWER_TROPHY, aTransformLeft.mTransX + 12.0f, aTransformLeft.mTransY + 345.0f, 0, 0);
@@ -714,7 +716,14 @@ void GameSelector::UpdateTooltip()
 		int aMouseY = mApp->mWidgetManager->mLastMouseY;
 		if (aMouseX >= 50 && aMouseX < 135 && aMouseY >= 275 && aMouseY < 500)
 		{
-			if (mApp->EarnedGoldTrophy())
+			if (mApp->EarnedDiamondTrophy())
+			{
+				mToolTip->SetLabel(LawnApp::Pluralize(mApp->mPlayerInfo->mFinishedAdventure, _S("[DIAMOND_SUNFLOWER_TOOLTIP]"), _S("[DIAMOND_SUNFLOWER_TOOLTIP_PLURAL]")));
+				mToolTip->mX = 32;
+				mToolTip->mY = 510;
+				mToolTip->mVisible = true;
+			}
+			else if (mApp->EarnedGoldTrophy())
 			{
 				mToolTip->SetLabel(LawnApp::Pluralize(mApp->mPlayerInfo->mFinishedAdventure, _S("[GOLD_SUNFLOWER_TOOLTIP]"), _S("[GOLD_SUNFLOWER_TOOLTIP_PLURAL]")));
 				mToolTip->mX = 32;
@@ -1100,6 +1109,11 @@ void GameSelector::KeyDown(KeyCode theKey)
 	{
 		mApp->PlaySample(Sexy::SOUND_SUKHBIR);
 		mApp->mSukhbirMode = !mApp->mSukhbirMode;
+		return;
+	}
+	if (mApp->mLevelCheck->Check(theKey))
+	{
+		mApp->UnlockAllForCheat();
 		return;
 	}
 }

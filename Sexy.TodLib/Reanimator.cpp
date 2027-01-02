@@ -59,6 +59,9 @@ ReanimationParams gLawnReanimationArray[(int)ReanimationType::NUM_REANIMS] = { /
 	{ ReanimationType::REANIM_ZOMBIE_CHARRED_ZAMBONI,               "reanim\\Zombie_charred_zamboni.reanim",            0 },
 	{ ReanimationType::REANIM_ZOMBIE_CHARRED_CATAPULT,              "reanim\\Zombie_charred_catapult.reanim",           0 },
 	{ ReanimationType::REANIM_ZOMBIE_CHARRED_GARGANTUAR,            "reanim\\Zombie_charred_gargantuar.reanim",         0 },
+	{ ReanimationType::REANIM_ZOMBIE_CHARRED_GARGANTUAR_REDEYE,     "reanim\\Zombie_charred_gargantuar.reanim",         0 },
+	{ ReanimationType::REANIM_ZOMBIE_CHARRED_BUNGI,                 "reanim\\Zombie_charred_bungi.reanim",              0 },
+	{ ReanimationType::REANIM_ZOMBIE_CHARRED_BALLOON,               "reanim\\Zombie_charred_balloon.reanim",            0 },
 	{ ReanimationType::REANIM_SCRAREYSHROOM,                        "reanim\\ScaredyShroom.reanim",                     0 },
 	{ ReanimationType::REANIM_PUMPKIN,                              "reanim\\Pumpkin.reanim",                           0 },
 	{ ReanimationType::REANIM_PLANTERN,                             "reanim\\Plantern.reanim",                          0 },
@@ -161,6 +164,7 @@ ReanimationParams gLawnReanimationArray[(int)ReanimationType::NUM_REANIMS] = { /
 	{ ReanimationType::REANIM_CREDITS_DISCOLIGHTS,                  "reanim\\Credits_DiscoLights.reanim",               1 },
 	{ ReanimationType::REANIM_FLAG,                                 "reanim\\Zombie_FlagPole.reanim",                   0 },
 	{ ReanimationType::REANIM_ZOMBATAR_HEAD,                       "reanim\\zombatar_zombie_head.reanim",              0 },
+	{ ReanimationType::REANIM_EXPLODE_O_NUT,                        "reanim\\ExplodeONut.reanim",                       0 },
 };
 
 //0x471540

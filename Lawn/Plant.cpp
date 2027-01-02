@@ -72,7 +72,7 @@ PlantDefinition gPlantDefs[SeedType::NUM_SEED_TYPES] = {  //0x69F2B0
     { SeedType::SEED_SPIKEROCK,         nullptr, ReanimationType::REANIM_SPIKEROCK,     27, 125,    5000,   PlantSubClass::SUBCLASS_NORMAL,     0,      _S("SPIKEROCK") },
     { SeedType::SEED_COBCANNON,         nullptr, ReanimationType::REANIM_COBCANNON,     16, 500,    5000,   PlantSubClass::SUBCLASS_NORMAL,     600,    _S("COB_CANNON") },
     { SeedType::SEED_IMITATER,          nullptr, ReanimationType::REANIM_IMITATER,      33, 0,      750,    PlantSubClass::SUBCLASS_NORMAL,     0,      _S("IMITATER") },
-    { SeedType::SEED_EXPLODE_O_NUT,     nullptr, ReanimationType::REANIM_WALLNUT,       2,  0,      3000,   PlantSubClass::SUBCLASS_NORMAL,     0,      _S("EXPLODE_O_NUT") },
+    { SeedType::SEED_EXPLODE_O_NUT,     nullptr, ReanimationType::REANIM_EXPLODE_O_NUT, 2,  0,      3000,   PlantSubClass::SUBCLASS_NORMAL,     0,      _S("EXPLODE_O_NUT") },
     { SeedType::SEED_GIANT_WALLNUT,     nullptr, ReanimationType::REANIM_WALLNUT,       2,  0,      3000,   PlantSubClass::SUBCLASS_NORMAL,     0,      _S("GIANT_WALLNUT") },
     { SeedType::SEED_SPROUT,            nullptr, ReanimationType::REANIM_ZENGARDEN_SPROUT,          33, 0,      3000,   PlantSubClass::SUBCLASS_NORMAL,     0,      _S("SPROUT") },
     { SeedType::SEED_LEFTPEATER,        nullptr, ReanimationType::REANIM_REPEATER,      5,  200,    750,    PlantSubClass::SUBCLASS_SHOOTER,    150,    _S("REPEATER") }
@@ -267,11 +267,14 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
     case SeedType::SEED_WALLNUT:
         mPlantHealth = 4000;
         mBlinkCountdown = 1000 + Sexy::Rand(1000);
+        if (mApp->IsWallnutBowlingLevel() && mBoard && mBoard->mHardModeAtLevelStart)
+            mBlinkCountdown *= 3;
         break;
     case SeedType::SEED_EXPLODE_O_NUT:
         mPlantHealth = 4000;
         mBlinkCountdown = 1000 + Sexy::Rand(1000);
-        aBodyReanim->mColorOverride = Color(255, 64, 64);
+        if (mApp->IsWallnutBowlingLevel() && mBoard && mBoard->mHardModeAtLevelStart)
+            mBlinkCountdown *= 3;
         break;
     case SeedType::SEED_GIANT_WALLNUT:
         mPlantHealth = 4000;
@@ -764,6 +767,13 @@ bool Plant::FindTargetAndFire(int theRow, PlantWeapon thePlantWeapon)
     else if (mSeedType == SeedType::SEED_CATTAIL)
     {
         PlayBodyReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 30.0f);
+        mShootingCounter = 50;
+    }
+    else if (mSeedType == SeedType::SEED_FUMESHROOM && aBodyReanim &&
+        (mBoard->mBackground == BackgroundType::BACKGROUND_5_ROOF || mBoard->mBackground == BackgroundType::BACKGROUND_6_BOSS) &&
+        aBodyReanim->TrackExists("anim_shooting_roof"))
+    {
+        PlayBodyReanim("anim_shooting_roof", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 35.0f);
         mShootingCounter = 50;
     }
     else if (aBodyReanim && aBodyReanim->TrackExists("anim_shooting"))
@@ -2692,10 +2702,6 @@ void Plant::UpdateReanimColor()
     {
         aColorOverride = GetFlashingColor(mBoard->mMainCounter, 90);
     }
-    else if (mSeedType == SeedType::SEED_EXPLODE_O_NUT)
-    {
-        aColorOverride = Color(255, 64, 64);
-    }
     else
     {
         aColorOverride = Color(255, 255, 255);
@@ -3977,6 +3983,10 @@ void Plant::DrawShadow(Sexy::Graphics* g, float theOffsetX, float theOffsetY)
 //0x465A90
 void Plant::Draw(Graphics* g)
 {
+    // 困难模式下隐形食脑者关卡：植物完全不可见
+    if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mBoard && mBoard->mHardModeAtLevelStart)
+        return;
+
     float aOffsetX = 0.0f;
     float aOffsetY = PlantDrawHeightOffset(mBoard, this, mSeedType, mPlantCol, mRow);
     if (Plant::IsFlying(mSeedType) && mSquished)

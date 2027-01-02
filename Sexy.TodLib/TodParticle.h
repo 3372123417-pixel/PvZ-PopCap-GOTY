@@ -294,6 +294,7 @@ public:
 	float							mAnimationTimeValue;
 	SexyVector2						mVelocity;
 	SexyVector2						mPosition;
+	float							mRoofSlopeY;
 	int								mImageFrame;
 	float							mSpinPosition;
 	float							mSpinVelocity;
