@@ -719,7 +719,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
         aBodyReanim->mFrameBasePose = 0;
         TodScaleRotateTransformMatrix(aAttachEffect->mOffset, 37.0f, 0.0f, 0.2f, -0.8f, 0.8f);
 
-        mHelmType = HelmType::HELMTYPE_WALLNUT;
+        mHelmType = HelmType::HELMTYPE_TALLNUT;
         mHelmHealth = 2200;
         mVariant = false;
         mPosX += 30.0f;
@@ -1631,7 +1631,7 @@ void Zombie::LandFlyer(unsigned int theDamageFlags)
 //0x525BE0
 void Zombie::UpdateZombieFlyer()
 {
-    if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_HIGH_GRAVITY && mPosX < 720.0f)
+    if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_HIGH_GRAVITY && mZombiePhase == ZombiePhase::PHASE_BALLOON_FLYING && mPosX < 720.0f)
     {
         mAltitude -= 0.1f;
         if (mAltitude < -35.0f)
@@ -2353,7 +2353,6 @@ void Zombie::UpdateZombiePeaHead()
 
         float aOriginX = mPosX + aTransform.mTransX - 9.0f;
         float aOriginY = mPosY + aTransform.mTransY + 6.0f - mAltitude;
-#ifdef DO_FIX_BUGS
         if (mMindControlled)  // 魅惑修复
         {
             aOriginX += 90.0f * mScaleZombie;
@@ -2365,10 +2364,6 @@ void Zombie::UpdateZombiePeaHead()
             Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
             aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
         }
-#else
-        Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
-        aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
-#endif
 
         mPhaseCounter = 150;
     }
@@ -2415,7 +2410,6 @@ void Zombie::UpdateZombieJalapenoHead()
         mBoard->DoFwoosh(mRow);
         mBoard->ShakeBoard(3, -4);
         
-#ifdef DO_FIX_BUGS
         if (mMindControlled)
         {
             BurnRow(mRow);
@@ -2434,19 +2428,6 @@ void Zombie::UpdateZombieJalapenoHead()
             }
         }
         DieNoLoot();
-#else
-        Plant* aPlant = nullptr;
-        while (mBoard->IteratePlants(aPlant))
-        {
-            //Rect aPlantRect = aPlant->GetPlantRect();
-            if (aPlant->mRow == mRow && !aPlant->NotOnGround())
-            {
-                mBoard->mPlantsEaten++;
-                aPlant->Die();
-            }
-        }
-        DieNoLoot();
-#endif
     }
 }
 
@@ -2472,7 +2453,6 @@ void Zombie::UpdateZombieGatlingHead()
 
         float aOriginX = mPosX + aTransform.mTransX - 9.0f;
         float aOriginY = mPosY + aTransform.mTransY + 6.0f;
-#ifdef DO_FIX_BUGS
         if (mMindControlled)  // 魅惑修复
         {
             aOriginX += 90.0f * mScaleZombie;
@@ -2484,10 +2464,6 @@ void Zombie::UpdateZombieGatlingHead()
             Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
             aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
         }
-#else
-        Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
-        aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
-#endif
     }
     else if (mPhaseCounter == 0)
     {
@@ -2524,7 +2500,6 @@ void Zombie::UpdateZombieSquashHead()
     if (mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING)
     {
         int aDestX = mBoard->GridToPixelX(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow);
-#ifdef DO_FIX_BUGS
         if (mMindControlled)
         {
             Zombie* aZombie = FindZombieTarget();
@@ -2537,7 +2512,6 @@ void Zombie::UpdateZombieSquashHead()
                 aDestX += 90.0f * mScaleZombie;
             }
         }
-#endif
         int aPosX = TodAnimateCurve(50, 20, mPhaseCounter, 0, aDestX - mPosX, TodCurves::CURVE_EASE_IN_OUT);
         int aPosY = TodAnimateCurve(50, 20, mPhaseCounter, 0, -20, TodCurves::CURVE_EASE_IN_OUT);
 
@@ -2557,7 +2531,6 @@ void Zombie::UpdateZombieSquashHead()
     {
         int aPosY = TodAnimateCurve(10, 0, mPhaseCounter, -20, 74, TodCurves::CURVE_LINEAR);
         int aDestX = mBoard->GridToPixelX(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow);
-#ifdef DO_FIX_BUGS
         if (mMindControlled)
         {
             Zombie* aZombie = FindZombieTarget();
@@ -2570,14 +2543,12 @@ void Zombie::UpdateZombieSquashHead()
                 aDestX += 90.0f * mScaleZombie;
             }
         }
-#endif
 
         Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
         aHeadReanim->SetPosition(mPosX + 6.0f + aDestX - mPosX, mPosY - 21.0f + aPosY);
         
         if (mPhaseCounter == 2)
         {
-#ifdef DO_FIX_BUGS
             if (mMindControlled)  // 魅惑修复
             {
                 Rect aAttackRect(aDestX - 73, mPosY + 4, 65, 90);  // 具体数值未实测，待定
@@ -2599,9 +2570,6 @@ void Zombie::UpdateZombieSquashHead()
             {
                 SquishAllInSquare(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow, ZombieAttackType::ATTACKTYPE_CHEW);
             }
-#else
-            SquishAllInSquare(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow, ZombieAttackType::ATTACKTYPE_CHEW);
-#endif
         }
 
         if (mPhaseCounter == 0)
@@ -8848,7 +8816,7 @@ void Zombie::ApplyBurn()
     {
         DieWithLoot();
     }
-    else if (mZombieType == ZOMBIE_BUNGEE || mZombieType == ZOMBIE_YETI || Zombie::IsZombotany(mZombieType) || IsBobsledTeamWithSled() || IsFlying() || !mHasHead)
+    else if (mZombieType == ZOMBIE_YETI || Zombie::IsZombotany(mZombieType) || IsBobsledTeamWithSled() || (IsFlying() && mZombieType != ZOMBIE_BALLOON) || !mHasHead)
     {
         SetAnimRate(0.0f);
         Reanimation* aHeadReanim = mApp->ReanimationTryToGet(mSpecialHeadReanimID);
@@ -8874,7 +8842,11 @@ void Zombie::ApplyBurn()
         float aCharredPosY = mPosY - 10.0f;
         if (mZombieType == ZombieType::ZOMBIE_BALLOON)
         {
-            aCharredPosY += 31.0f;
+            aReanimType = ReanimationType::REANIM_ZOMBIE_CHARRED_BALLOON;
+            if (mZombiePhase != ZombiePhase::PHASE_BALLOON_FLYING)
+            {
+                aCharredPosY += 31.0f;
+            }
         }
         if (mZombieType == ZombieType::ZOMBIE_IMP)
         {
@@ -8901,11 +8873,23 @@ void Zombie::ApplyBurn()
             aCharredPosX -= 36.0f;
             aCharredPosY -= 20.0f;
         }
-        if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR || mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+        if (mZombieType == ZombieType::ZOMBIE_GARGANTUAR)
         {
             aReanimType = ReanimationType::REANIM_ZOMBIE_CHARRED_GARGANTUAR;
             aCharredPosX -= 15.0f;
             aCharredPosY -= 10.0f;
+        }
+        if (mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+        {
+            aReanimType = ReanimationType::REANIM_ZOMBIE_CHARRED_GARGANTUAR_REDEYE;
+            aCharredPosX -= 15.0f;
+            aCharredPosY -= 10.0f;
+        }
+        if (mZombieType == ZombieType::ZOMBIE_BUNGEE)
+        {
+            aReanimType = ReanimationType::REANIM_ZOMBIE_CHARRED_BUNGI;
+            aCharredPosX -= 10.0f;
+            aCharredPosY -= 20.0f;
         }
 
         Reanimation* aCharredReanim = mApp->AddReanimation(aCharredPosX, aCharredPosY, mRenderOrder, aReanimType);
@@ -8922,6 +8906,19 @@ void Zombie::ApplyBurn()
         {
             aCharredReanim->SetImageOverride("impblink", IMAGE_BLANK);
             aCharredReanim->SetImageOverride("imphead", IMAGE_BLANK);
+        }
+
+        if (mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
+        {
+            static SharedImageRef aHeadImage = mApp->GetSharedImage("reanim/Zombie_charred_gargantuar_head_redeye");
+            static SharedImageRef aBlinkImage = mApp->GetSharedImage("reanim/Zombie_charred_gargantuar_blink1_redeye");
+            std::string aDummy;
+            if (!TodFindImagePath((Image*)aHeadImage, &aDummy))
+                TodAddImageToMap(&aHeadImage, "reanim/Zombie_charred_gargantuar_head_redeye");
+            if (!TodFindImagePath((Image*)aBlinkImage, &aDummy))
+                TodAddImageToMap(&aBlinkImage, "reanim/Zombie_charred_gargantuar_blink1_redeye");
+            aCharredReanim->SetImageOverride("head", (Image*)aHeadImage);
+            aCharredReanim->SetImageOverride("blink", (Image*)aBlinkImage);
         }
 
         float aCharredScale = mScaleZombie;
@@ -10774,6 +10771,8 @@ void Zombie::PreloadZombieResources(ZombieType theZombieType)
 
     ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_PUFF, true);
     ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_ZOMBIE_CHARRED, true);
+    ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_ZOMBIE_CHARRED_BALLOON, true);
+    ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_ZOMBIE_CHARRED_BUNGI, true);
     ReanimatorEnsureDefinitionLoaded(ReanimationType::REANIM_LAWN_MOWERED_ZOMBIE, true);
 }
 

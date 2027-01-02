@@ -182,6 +182,51 @@ SeedChooserScreen::SeedChooserScreen()
 		aStarFruit.mEndX = aX, aStarFruit.mEndY = 8;
 		aStarFruit.mSeedState = SEED_IN_BANK;
 		aStarFruit.mSeedIndexInBank = 0;
+		aStarFruit.mCrazyDavePicked = true;
+		mSeedsInBank++;
+	}
+	if (mApp->mGameMode == GAMEMODE_CHALLENGE_ART_CHALLENGE_WALLNUT)
+	{
+		ChosenSeed& aWallnut = mChosenSeeds[SEED_WALLNUT];
+		int aX = mBoard->GetSeedPacketPositionX(0);
+		aWallnut.mX = aX, aWallnut.mY = 8;
+		aWallnut.mStartX = aX, aWallnut.mStartY = 8;
+		aWallnut.mEndX = aX, aWallnut.mEndY = 8;
+		aWallnut.mSeedState = SEED_IN_BANK;
+		aWallnut.mSeedIndexInBank = 0;
+		aWallnut.mCrazyDavePicked = true;
+		mSeedsInBank++;
+	}
+	if (mApp->mGameMode == GAMEMODE_CHALLENGE_ART_CHALLENGE_SUNFLOWER)
+	{
+		ChosenSeed& aStarFruit = mChosenSeeds[SEED_STARFRUIT];
+		int aX0 = mBoard->GetSeedPacketPositionX(0);
+		aStarFruit.mX = aX0, aStarFruit.mY = 8;
+		aStarFruit.mStartX = aX0, aStarFruit.mStartY = 8;
+		aStarFruit.mEndX = aX0, aStarFruit.mEndY = 8;
+		aStarFruit.mSeedState = SEED_IN_BANK;
+		aStarFruit.mSeedIndexInBank = 0;
+		aStarFruit.mCrazyDavePicked = true;
+		mSeedsInBank++;
+
+		ChosenSeed& aUmbrella = mChosenSeeds[SEED_UMBRELLA];
+		int aX1 = mBoard->GetSeedPacketPositionX(1);
+		aUmbrella.mX = aX1, aUmbrella.mY = 8;
+		aUmbrella.mStartX = aX1, aUmbrella.mStartY = 8;
+		aUmbrella.mEndX = aX1, aUmbrella.mEndY = 8;
+		aUmbrella.mSeedState = SEED_IN_BANK;
+		aUmbrella.mSeedIndexInBank = 1;
+		aUmbrella.mCrazyDavePicked = true;
+		mSeedsInBank++;
+
+		ChosenSeed& aWallnut = mChosenSeeds[SEED_WALLNUT];
+		int aX2 = mBoard->GetSeedPacketPositionX(2);
+		aWallnut.mX = aX2, aWallnut.mY = 8;
+		aWallnut.mStartX = aX2, aWallnut.mStartY = 8;
+		aWallnut.mEndX = aX2, aWallnut.mEndY = 8;
+		aWallnut.mSeedState = SEED_IN_BANK;
+		aWallnut.mSeedIndexInBank = 2;
+		aWallnut.mCrazyDavePicked = true;
 		mSeedsInBank++;
 	}
 	if (mApp->IsAdventureMode() && !mApp->IsFirstTimeAdventureMode())
@@ -325,7 +370,7 @@ unsigned int SeedChooserScreen::SeedNotRecommendedToPick(SeedType theSeedType)
 bool SeedChooserScreen::SeedNotAllowedToPick(SeedType theSeedType)
 {
 	return mApp->mGameMode == GAMEMODE_CHALLENGE_LAST_STAND && (theSeedType == SEED_SUNFLOWER || theSeedType == SEED_SUNSHROOM ||
-		theSeedType == SEED_TWINSUNFLOWER || theSeedType == SEED_SEASHROOM || theSeedType == SEED_PUFFSHROOM);
+		theSeedType == SEED_TWINSUNFLOWER);
 }
 
 //0x484640
@@ -406,6 +451,30 @@ void SeedChooserScreen::Draw(Graphics* g)
 				aPosY -= mY;
 			}
 			DrawSeedPacket(g, aPosX, aPosY, aChosenSeed.mSeedType, aChosenSeed.mImitaterType, 0, aGrayed ? 115 : 255, true, false);
+
+			bool aNeedDrawLock = false;
+			if (aChosenSeed.mCrazyDavePicked)
+			{
+				aNeedDrawLock = true;
+			}
+			else if (mApp->mGameMode == GAMEMODE_CHALLENGE_LAST_STAND)
+			{
+				SeedType aLockSeedType = aChosenSeed.mSeedType;
+				if (aLockSeedType == SEED_IMITATER && aChosenSeed.mImitaterType != SEED_NONE)
+					aLockSeedType = aChosenSeed.mImitaterType;
+				if (aLockSeedType == SEED_SUNFLOWER || aLockSeedType == SEED_SUNSHROOM || aLockSeedType == SEED_TWINSUNFLOWER)
+					aNeedDrawLock = true;
+			}
+
+			if (aNeedDrawLock && Sexy::IMAGE_LOCK)
+			{
+				float aLockScale = 0.3f;
+				int aLockWidth = FloatRoundToInt(Sexy::IMAGE_LOCK->mWidth * aLockScale);
+				int aLockHeight = FloatRoundToInt(Sexy::IMAGE_LOCK->mHeight * aLockScale);
+				int aLockX = aPosX + SEED_PACKET_WIDTH - aLockWidth + 2;
+				int aLockY = aPosY + SEED_PACKET_HEIGHT - aLockHeight + 1;
+				TodDrawImageScaledF(g, Sexy::IMAGE_LOCK, (float)aLockX, (float)aLockY, aLockScale, aLockScale);
+			}
 		}
 	}
 
@@ -796,7 +865,9 @@ void SeedChooserScreen::ButtonDepress(int theId)
 			for (int i = 0; i < aPlayerInfo->mLastPickedSeedCount && aBankSlot < mBoard->mSeedBank->mNumPackets; i++)
 			{
 				SeedType aLastSeedType = aPlayerInfo->mLastPickedSeeds[i];
-				if (!mApp->HasSeedType(aLastSeedType) || SeedNotAllowedToPick(aLastSeedType))
+				SeedType aLastImitaterType = (aLastSeedType == SEED_IMITATER) ? aPlayerInfo->mLastPickedImitaterTypes[i] : SEED_NONE;
+				if (!mApp->HasSeedType(aLastSeedType) || SeedNotAllowedToPick(aLastSeedType) ||
+					(aLastImitaterType != SEED_NONE && SeedNotAllowedToPick(aLastImitaterType)))
 					continue;
 
 				// 动态跳过固定种子（戴夫选卡与关卡固定植物），它们不在上次选卡记录中
@@ -867,7 +938,9 @@ void SeedChooserScreen::ButtonDepress(int theId)
 			for (int i = 0; i < aPlayerInfo->mLastPickedSeedCount && aBankIndex < mBoard->mSeedBank->mNumPackets; i++)
 			{
 				SeedType aSeedType = aPlayerInfo->mLastPickedSeeds[i];
-				if (!mApp->HasSeedType(aSeedType) || SeedNotAllowedToPick(aSeedType))
+				SeedType aImitaterType = (aSeedType == SEED_IMITATER) ? aPlayerInfo->mLastPickedImitaterTypes[i] : SEED_NONE;
+				if (!mApp->HasSeedType(aSeedType) || SeedNotAllowedToPick(aSeedType) ||
+					(aImitaterType != SEED_NONE && SeedNotAllowedToPick(aImitaterType)))
 					continue;
 
 				ChosenSeed& aChosenSeed = mChosenSeeds[aSeedType];
@@ -1063,7 +1136,7 @@ void SeedChooserScreen::ShowToolTip()
 				if (aSeedType == SEED_IMITATER)
 				{
 					mToolTip->SetTitle(Plant::GetNameString(aSeedType, aChosenSeed.mImitaterType));
-					mToolTip->SetLabel(Plant::GetToolTip(aChosenSeed.mImitaterType));
+					mToolTip->SetLabel(Plant::GetToolTip(aChosenSeed.mImitaterType == SEED_NONE ? SEED_IMITATER : aChosenSeed.mImitaterType));
 				}
 				else
 				{
@@ -1195,37 +1268,51 @@ void SeedChooserScreen::MouseDown(int x, int y, int theClickCount)
 		}
 
 		SeedType aSeedType = SeedHitTest(x, y);
-		if (aSeedType != SEED_NONE && !SeedNotAllowedToPick(aSeedType))
+		if (aSeedType != SEED_NONE)
 		{
-			if (SeedNotAllowedDuringTrial(aSeedType))
+			if (theClickCount < 0)  // 右键点击卡牌查看图鉴
 			{
-				mApp->PlaySample(Sexy::SOUND_TAP);
-				if (mApp->LawnMessageBox(
-					DIALOG_MESSAGE,
-					_S("[GET_FULL_VERSION_TITLE]"),
-					_S("[GET_FULL_VERSION_BODY]"),
-					_S("[GET_FULL_VERSION_YES_BUTTON]"),
-					_S("[GET_FULL_VERSION_NO_BUTTON]"),
-					Dialog::BUTTONS_YES_NO
-				) == Dialog::ID_YES)
+				if (mApp->CanShowAlmanac() && !SeedNotAllowedToPick(aSeedType))
 				{
-					mApp->DoBackToMain();
+					mApp->PlaySample(Sexy::SOUND_TAP);
+					mApp->DoAlmanacDialog(aSeedType)->WaitForResult(true);
+					mApp->mMusic->MakeSureMusicIsPlaying(MUSIC_TUNE_CHOOSE_YOUR_SEEDS);
+					mApp->mWidgetManager->SetFocus(this);
 				}
+				return;
 			}
-			else
+			if (!SeedNotAllowedToPick(aSeedType))
 			{
-				ChosenSeed& aChosenSeed = mChosenSeeds[aSeedType];
-				if (aChosenSeed.mSeedState == SEED_IN_BANK)
+				if (SeedNotAllowedDuringTrial(aSeedType))
 				{
-					if (aChosenSeed.mCrazyDavePicked)
+					mApp->PlaySample(Sexy::SOUND_TAP);
+					if (mApp->LawnMessageBox(
+						DIALOG_MESSAGE,
+						_S("[GET_FULL_VERSION_TITLE]"),
+						_S("[GET_FULL_VERSION_BODY]"),
+						_S("[GET_FULL_VERSION_YES_BUTTON]"),
+						_S("[GET_FULL_VERSION_NO_BUTTON]"),
+						Dialog::BUTTONS_YES_NO
+					) == Dialog::ID_YES)
 					{
-						mApp->PlaySample(Sexy::SOUND_BUZZER);
-						mToolTip->FlashWarning();
+						mApp->DoBackToMain();
 					}
-					else ClickedSeedInBank(aChosenSeed);
 				}
-				else if (aChosenSeed.mSeedState == SEED_IN_CHOOSER)
-					ClickedSeedInChooser(aChosenSeed);
+				else
+				{
+					ChosenSeed& aChosenSeed = mChosenSeeds[aSeedType];
+					if (aChosenSeed.mSeedState == SEED_IN_BANK)
+					{
+						if (aChosenSeed.mCrazyDavePicked)
+						{
+							mApp->PlaySample(Sexy::SOUND_BUZZER);
+							mToolTip->FlashWarning();
+						}
+						else ClickedSeedInBank(aChosenSeed);
+					}
+					else if (aChosenSeed.mSeedState == SEED_IN_CHOOSER)
+						ClickedSeedInChooser(aChosenSeed);
+				}
 			}
 		}
 	}

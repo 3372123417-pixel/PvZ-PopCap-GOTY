@@ -750,9 +750,19 @@ void Board::PickZombieWaves()
 		{
 			aZombiePoints *= 3;
 		}
-		else if (mApp->IsShovelLevel() || mApp->IsBungeeBlitzLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT)
+		else if (mApp->IsShovelLevel())
 		{
 			aZombiePoints *= 2;
+		}
+		else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT)
+		{
+			// 传送门：普通模式2倍，困难模式3倍（不应用额外的×2加成）
+			aZombiePoints *= mHardModeAtLevelStart ? 3 : 2;
+		}
+		else if (mApp->IsBungeeBlitzLevel())
+		{
+			// 蹦极闪电战：普通模式2倍，困难模式3倍（不应用额外的×2加成）
+			aZombiePoints *= mHardModeAtLevelStart ? 3 : 2;
 		}
 		else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL)
 		{
@@ -760,8 +770,8 @@ void Board::PickZombieWaves()
 			aZombiePoints *= 2;
 		}
 
-		// 困难模式额外加成（坚果保龄球、隐形食脑者、排山倒海、小僵尸模式除外，它们有各自的困难模式设置）
-		if (mHardModeAtLevelStart && aWave >= 1 && !mApp->IsWallnutBowlingLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_COLUMN && !mApp->IsLittleTroubleLevel())
+		// 困难模式额外加成（坚果保龄球、隐形食脑者、排山倒海、小僵尸模式、蹦极闪电战、传送门除外，它们有各自的困难模式设置）
+		if (mHardModeAtLevelStart && aWave >= 1 && !mApp->IsWallnutBowlingLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_INVISIGHOUL && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_COLUMN && !mApp->IsLittleTroubleLevel() && !mApp->IsBungeeBlitzLevel() && mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_PORTAL_COMBAT)
 		{
 			aZombiePoints *= 2;
 		}
@@ -2227,6 +2237,12 @@ void Board::DoPlantingEffects(int theGridX, int theGridY, Plant* thePlant)
 			aYPos += 30;
 		}
 	}
+
+	if (thePlant && thePlant->mSeedType == SeedType::SEED_FLOWERPOT)
+	{
+		mApp->PlayFoley(FoleyType::FOLEY_CERAMIC);
+		return;
+	}
 	
 	if (mBackground == BackgroundType::BACKGROUND_GREENHOUSE)
 	{
@@ -3134,7 +3150,7 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 		}
 
 		// 坚果包扎术
-		if ((theSeedType == SeedType::SEED_WALLNUT || theSeedType == SeedType::SEED_TALLNUT) && aAidPurchased)
+		if ((theSeedType == SeedType::SEED_WALLNUT || theSeedType == SeedType::SEED_TALLNUT || theSeedType == SeedType::SEED_GARLIC) && aAidPurchased)
 		{
 			if (aNormalPlant->mPlantHealth < aNormalPlant->mPlantMaxHealth * 2 / 3 &&
 				aNormalPlant->mSeedType == theSeedType && aNormalPlant->mOnBungeeState != PlantOnBungeeState::GETTING_GRABBED_BY_BUNGEE)
@@ -3146,10 +3162,14 @@ PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedTyp
 		return PlantingReason::PLANTING_NOT_HERE;
 	}
 
-	// 紫卡植物现在可以直接种植，原版升级限制已移除
+	// 简单种植作弊可跳过升级限制
+	if (!mApp->mEasyPlantingCheat && Plant::IsUpgrade(theSeedType))
+	{
+		return PlantingReason::PLANTING_NEEDS_UPGRADE;
+	}
 	if (theSeedType == SeedType::SEED_COBCANNON && !IsValidCobCannonSpot(theGridX, theGridY))
 	{
-		return PlantingReason::PLANTING_OK;
+		return PlantingReason::PLANTING_NEEDS_UPGRADE;
 	}
 	else if (theSeedType == SeedType::SEED_CATTAIL && aGridSquare != GridSquareType::GRIDSQUARE_POOL)
 	{
@@ -3472,7 +3492,7 @@ void Board::UpdateMousePosition()
 			aPlant->mHighlighted = true;
 		}
 	}
-	else if (aCursorSeedType == SeedType::SEED_WALLNUT || aCursorSeedType == SeedType::SEED_TALLNUT)
+	else if (aCursorSeedType == SeedType::SEED_WALLNUT || aCursorSeedType == SeedType::SEED_TALLNUT || aCursorSeedType == SeedType::SEED_GARLIC)
 	{
 		int aGridX = PlantingPixelToGridX(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY, aCursorSeedType);
 		int aGridY = PlantingPixelToGridY(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY, aCursorSeedType);
@@ -4120,7 +4140,7 @@ void Board::MouseDownWithPlant(int x, int y, int theClickCount)
 		}
 		aNormalPlant->Die();
 	}
-	if ((aPlantingSeedType == SeedType::SEED_WALLNUT || aPlantingSeedType == SeedType::SEED_TALLNUT) && aNormalPlant)
+	if ((aPlantingSeedType == SeedType::SEED_WALLNUT || aPlantingSeedType == SeedType::SEED_TALLNUT || aPlantingSeedType == SeedType::SEED_GARLIC) && aNormalPlant)
 	{
 		if (aNormalPlant->mSeedType == aPlantingSeedType)
 		{

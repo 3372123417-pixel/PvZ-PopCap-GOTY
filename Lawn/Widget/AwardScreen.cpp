@@ -155,6 +155,23 @@ AwardScreen::AwardScreen(LawnApp* theApp, AwardType theAwardType, bool theShowin
         mMenuButton->mDisabled = true;
     }
 
+    mAlmanacButton = new GameButton(AwardScreen::AwardScreen_Almanac);
+    mAlmanacButton->SetLabel("[ALMANAC_BUTTON]");
+    mAlmanacButton->mButtonImage = Sexy::IMAGE_SEEDCHOOSER_BUTTON2;
+    mAlmanacButton->mOverImage = Sexy::IMAGE_SEEDCHOOSER_BUTTON2_GLOW;
+    mAlmanacButton->mDownImage = nullptr;
+    mAlmanacButton->SetFont(Sexy::FONT_BRIANNETOD12);
+    mAlmanacButton->mColors[ButtonWidget::COLOR_LABEL] = Color(42, 42, 90);
+    mAlmanacButton->mColors[ButtonWidget::COLOR_LABEL_HILITE] = Color(42, 42, 90);
+    mAlmanacButton->mParentWidget = this;
+    mAlmanacButton->Resize(677, 560, 111, 26);
+    mAlmanacButton->mTextOffsetY = 1;
+    if (!IsNewPlantScreen() || !mApp->CanShowAlmanac())
+    {
+        mAlmanacButton->mBtnNoDraw = true;
+        mAlmanacButton->mDisabled = true;
+    }
+
     if (mAwardType == AWARD_CREDITS_ZOMBIENOTE)
     {
         mStartButton->SetLabel("[ROLL_CREDITS]");
@@ -213,10 +230,13 @@ AwardScreen::AwardScreen(LawnApp* theApp, AwardType theAwardType, bool theShowin
     if (mShowingAchievements) {
         mShowStartButtonAfterAchievements = !mStartButton->mBtnNoDraw;
         mShowMenuButtonAfterAchievements = !mMenuButton->mBtnNoDraw;
+        mShowAlmanacButtonAfterAchievements = !mAlmanacButton->mBtnNoDraw;
         mStartButton->mBtnNoDraw = true;
         mStartButton->mDisabled = true;
         mMenuButton->mBtnNoDraw = true;
         mMenuButton->mDisabled = true;
+        mAlmanacButton->mBtnNoDraw = true;
+        mAlmanacButton->mDisabled = true;
         mContinueButton->SetLabel("[CONTINUE_BUTTON]");
     }
 
@@ -235,6 +255,7 @@ AwardScreen::~AwardScreen()
 {
     if (mStartButton) delete mStartButton;
     if (mMenuButton) delete mMenuButton;
+    if (mAlmanacButton) delete mAlmanacButton;
     if (mContinueButton) delete mContinueButton;
 }
 
@@ -245,6 +266,21 @@ bool AwardScreen::IsPaperNote()
 
     int aLevel = mApp->mPlayerInfo->GetLevel();
     return mApp->IsAdventureMode() && (aLevel == 10 || aLevel == 20 || aLevel == 30 || aLevel == 40 || aLevel == 50);
+}
+
+bool AwardScreen::IsNewPlantScreen()
+{
+    if (mAwardType == AWARD_CREDITS_ZOMBIENOTE || mAwardType == AWARD_HELP_ZOMBIENOTE || mAwardType == AWARD_ACHIEVEMENTONLY)
+        return false;
+    if (!mApp->IsAdventureMode())
+        return false;
+    int aLevel = mApp->mPlayerInfo->GetLevel();
+    if (aLevel == 5 || aLevel == 10 || aLevel == 15 || aLevel == 20 || aLevel == 25 ||
+        aLevel == 30 || aLevel == 35 || aLevel == 40 || aLevel == 45 || aLevel == 50)
+        return false;
+    if (aLevel == 1 && mApp->HasFinishedAdventure())
+        return false;
+    return true;
 }
 
 //0x4064D0
@@ -406,6 +442,7 @@ void AwardScreen::Draw(Graphics* g)
 
     mStartButton->Draw(g);
     mMenuButton->Draw(g);
+    mAlmanacButton->Draw(g);
     mContinueButton->Draw(g);
 
     int aFadeInAlpha = TodAnimateCurve(180, 0, mFadeInCounter, 255, 0, CURVE_LINEAR);
@@ -435,8 +472,9 @@ void AwardScreen::Update()
     if (mApp->GetDialogCount() > 0) return;
     mStartButton->Update();
     mMenuButton->Update();
+    mAlmanacButton->Update();
     mContinueButton->Update();
-    mApp->SetCursor(mStartButton->IsMouseOver() || mMenuButton->IsMouseOver() || mContinueButton->IsMouseOver() ? CURSOR_HAND : CURSOR_POINTER);
+    mApp->SetCursor(mStartButton->IsMouseOver() || mMenuButton->IsMouseOver() || mAlmanacButton->IsMouseOver() || mContinueButton->IsMouseOver() ? CURSOR_HAND : CURSOR_POINTER);
     MarkDirty();
     if (mFadeInCounter > 0) mFadeInCounter--;
 }
@@ -563,7 +601,7 @@ void AwardScreen::StartButtonPressed()
 //0x4079F0
 void AwardScreen::MouseDown(int x, int y, int theClickCount)
 {
-    if (theClickCount == 1 && (mStartButton->IsMouseOver() || mMenuButton->IsMouseOver() || mContinueButton->IsMouseOver()))
+    if (theClickCount == 1 && (mStartButton->IsMouseOver() || mMenuButton->IsMouseOver() || mAlmanacButton->IsMouseOver() || mContinueButton->IsMouseOver()))
         mApp->PlaySample(Sexy::SOUND_TAP);
 }
 
@@ -580,6 +618,13 @@ void AwardScreen::MouseUp(int x, int y, int theClickCount)
         {
             mApp->KillAwardScreen();
             mApp->ShowGameSelector();
+        }
+        if (mAlmanacButton->IsMouseOver())
+        {
+            SeedType aSeedType = mApp->GetAwardSeedForLevel(mApp->mPlayerInfo->GetLevel() - 1);
+            mApp->mMusic->MakeSureMusicIsPlaying(MUSIC_TUNE_CHOOSE_YOUR_SEEDS);
+            mApp->DoAlmanacDialog(aSeedType)->WaitForResult(true);
+            StartButtonPressed();
         }
     }
 }
@@ -633,6 +678,8 @@ void AwardScreen::AchievementsContinuePressed()
         mStartButton->mDisabled = !mShowStartButtonAfterAchievements;
         mMenuButton->mBtnNoDraw = !mShowMenuButtonAfterAchievements;
         mMenuButton->mDisabled = !mShowMenuButtonAfterAchievements;
+        mAlmanacButton->mBtnNoDraw = !mShowAlmanacButtonAfterAchievements;
+        mAlmanacButton->mDisabled = !mShowAlmanacButtonAfterAchievements;
         mContinueButton->mDisabled = true;
         mContinueButton->mBtnNoDraw = true;
         mShowingAchievements = false;

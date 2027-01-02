@@ -948,14 +948,11 @@ void SeedBank::Draw(Graphics* g)
 	}
 	else
 	{
+		Image* aSeedBankImage = mApp->IsIZombieLevel() ? IMAGE_SEEDBANK_ZOMBIE_SUN : IMAGE_SEEDBANK;
 		int aExtraWidth = mBoard->GetSeedBankExtraWidth();
-		Rect theSrcRect(IMAGE_SEEDBANK->mWidth - aExtraWidth - 12, 0, aExtraWidth + 12, IMAGE_SEEDBANK->mHeight);
-		g->DrawImage(IMAGE_SEEDBANK, 0, 0);
-		g->DrawImage(IMAGE_SEEDBANK, IMAGE_SEEDBANK->mWidth - 12, 0, theSrcRect);
-		if (mApp->IsIZombieLevel())
-		{
-			g->DrawImage(IMAGE_SEEDBANK_ZOMBIE_SUN, 0, 0);
-		}
+		Rect theSrcRect(aSeedBankImage->mWidth - aExtraWidth - 12, 0, aExtraWidth + 12, aSeedBankImage->mHeight);
+		g->DrawImage(aSeedBankImage, 0, 0);
+		g->DrawImage(aSeedBankImage, aSeedBankImage->mWidth - 12, 0, theSrcRect);
 	}
 
 	for (int i = 0; i < mNumPackets; i++)

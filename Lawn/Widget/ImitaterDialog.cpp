@@ -6,6 +6,8 @@
 #include "SeedChooserScreen.h"
 #include "../ToolTipWidget.h"
 #include "../../GameConstants.h"
+#include "../../Resources.h"
+#include "../../Sexy.TodLib/TodCommon.h"
 #include "../../SexyAppFramework/WidgetManager.h"
 
 //0x482B00
@@ -88,6 +90,16 @@ void ImitaterDialog::Draw(Graphics* g)
 			GetSeedPosition(aSeedType, aSeedX, aSeedY);
 			bool aGrayed = mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType) || mApp->mSeedChooserScreen->SeedNotRecommendedToPick(aSeedType);
 			DrawSeedPacket(g, aSeedX, aSeedY, SeedType::SEED_IMITATER, aSeedType, 0, aGrayed ? 115 : 255, true, false);
+
+			if (mApp->mSeedChooserScreen->SeedNotAllowedToPick(aSeedType) && Sexy::IMAGE_LOCK)
+			{
+				float aLockScale = 0.3f;
+				int aLockWidth = FloatRoundToInt(Sexy::IMAGE_LOCK->mWidth * aLockScale);
+				int aLockHeight = FloatRoundToInt(Sexy::IMAGE_LOCK->mHeight * aLockScale);
+				int aLockX = aSeedX + SEED_PACKET_WIDTH - aLockWidth + 2;
+				int aLockY = aSeedY + SEED_PACKET_HEIGHT - aLockHeight + 1;
+				TodDrawImageScaledF(g, Sexy::IMAGE_LOCK, (float)aLockX, (float)aLockY, aLockScale, aLockScale);
+			}
 		}
 	}
 	mToolTip->Draw(g);

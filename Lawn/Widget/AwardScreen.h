@@ -25,7 +25,8 @@ private:
 	enum
 	{
 		AwardScreen_Start = 100,
-		AwardScreen_Menu = 101
+		AwardScreen_Menu = 101,
+		AwardScreen_Almanac = 102
 	};
 
 public:
@@ -34,9 +35,11 @@ public:
 	LawnApp*			mApp;								//+0x90
 	int					mFadeInCounter;						//+0x94
 	AwardType			mAwardType;							//+0x98
+	GameButton*			mAlmanacButton;						//+0x9C
 	GameButton*			mContinueButton;					//+0xA8
 	bool				mShowStartButtonAfterAchievements;	//+0xAC
 	bool				mShowMenuButtonAfterAchievements;	//+0xAD
+	bool				mShowAlmanacButtonAfterAchievements;	//+0xAE
 	int					mAchievementAnimTime;				//+0xBC
 	bool				mShowingAchievements;				//+0xD8
 	std::vector<AchievementScreenItem>	mAchievementItems;	//+0xC0
@@ -46,6 +49,7 @@ public:
 	virtual ~AwardScreen();
 
 	/*inline*/ bool		IsPaperNote();
+	bool				IsNewPlantScreen();
 	virtual void		Resize(int theX, int theY, int theWidth, int theHeight) { Widget::Resize(theX, theY, theWidth, theHeight); }
 	static void			DrawBottom(Graphics* g, const SexyString& theTitle, const SexyString& theAward, const SexyString& theMessage);
 	void				DrawAwardSeed(Graphics* g);
